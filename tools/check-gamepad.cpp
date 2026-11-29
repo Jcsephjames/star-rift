@@ -2,8 +2,20 @@
 #include <cmath>
 #include <cstdio>
 
-int main() {
+int main(int argc, char** argv) {
     InitWindow(640, 220, "Star Rift controller check");
+    if (argc > 1) {
+        char* mappings = LoadFileText(argv[1]);
+        if (!mappings || !mappings[0]) {
+            std::fprintf(stderr, "Could not read mappings from %s\n", argv[1]);
+            if (mappings) UnloadFileText(mappings);
+            CloseWindow();
+            return 1;
+        }
+        const int result = SetGamepadMappings(mappings);
+        UnloadFileText(mappings);
+        std::printf("Mapping update returned %d (does not confirm a device match)\n", result);
+    }
     SetTargetFPS(60);
     bool seen[4]{};
     bool button[4]{};
