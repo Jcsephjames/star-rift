@@ -44,6 +44,12 @@ int main(int argc, char* argv[]) {
         return 1;
     }
     SetTextureFilter(canvas.texture, TEXTURE_FILTER_POINT);
+#ifdef __APPLE__
+    if (char* mappings = LoadFileText("assets/input/macos-gamepad-mappings.txt")) {
+        SetGamepadMappings(mappings);
+        UnloadFileText(mappings);
+    }
+#endif
     SetTargetFPS(60);
     InitAudio();
 
