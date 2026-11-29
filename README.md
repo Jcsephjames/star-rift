@@ -33,6 +33,8 @@ STAR_RIFT_RELEASE=1 make build
 
 ## Project Layout
 
+[Jump to quick file links](#quick-file-links).
+
 ```
 main.cpp              Entry point and screen routing
 header/               Headers grouped by core, ui, gameplay, meta
@@ -202,3 +204,15 @@ The save includes credits, unlocked ships, hangar upgrades, high scores, per-shi
 ## Version History
 
 - **v1.0** — Initial release: Rift Fight with card draft, boss waves, Death Star finale, endless mode; Asteroids Mode with three victory paths; eight hangar upgrades; nine unlockable ships; three difficulty tiers; pause menu and run summary; persistent credits and run history.
+
+## Quick File Links
+
+| To find or change… | Open |
+|---|---|
+| Build and launch | [Makefile](Makefile) · [Build & Run](#build--run) |
+| Game entry point and screen routing | [main.cpp](main.cpp) |
+| Arcade and original X-Wing art | [Arcade sprite](texture/xWing.png) · [Classic sprite](texture/xWing-classic.png) · [Texture loading](src/core/textures.cpp) |
+| Flight, ship stats and engine trails | [Player](src/gameplay/player.cpp) · [Ships](src/gameplay/ship.cpp) · [Engine exhaust](src/gameplay/engineExhaust.cpp) |
+| Waves, enemies and asteroids | [Game loop](src/gameplay/game.cpp) · [Enemies](src/gameplay/enemies.cpp) · [Asteroids](src/gameplay/asteroids.cpp) |
+| HUD and ship selection | [Overlay](src/ui/overlay.cpp) · [Ship selection](src/ui/shipSelection.cpp) |
+| Cards, hangar and saves | [Card draft](src/meta/cardDraft.cpp) · [Hangar](src/ui/hangar.cpp) · [Save data](src/core/saveData.cpp) |
