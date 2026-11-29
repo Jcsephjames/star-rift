@@ -54,6 +54,10 @@ float GetEffectiveShotCooldown() {
     return fmaxf(player.shotCooldown * runMods.cooldownMult, player.shotCooldown * kCooldownFloor);
 }
 
+float GetPrimaryFireRateScale(bool braking) {
+    return braking ? (runMods.brakeBarrage ? 0.50f : 0.25f) : 1.0f;
+}
+
 float GetEffectiveSpeed() {
     return player.speed * runMods.speedMult;
 }
@@ -211,6 +215,10 @@ void ApplyRunUpgrade(int upgradeId, UpgradeRarity rarity) {
             break;
         case 20: // Boost Recovery
             runMods.boostStallReduction += 0.625f;
+            break;
+
+        case UPGRADE_BRAKE_BARRAGE:
+            runMods.brakeBarrage = true;
             break;
 
         // --- Epics ---

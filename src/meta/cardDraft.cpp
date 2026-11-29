@@ -57,6 +57,8 @@ static struct UpgradeDef {
     { 19, "Salvage Tuning", "+25% scrap gained", UpgradeRarity::RARE },
     { 20, "Boost Recovery", "-25% boost stall time", UpgradeRarity::RARE },
 
+    { UPGRADE_BRAKE_BARRAGE, "Brake Barrage", "50% fire rate while braking", UpgradeRarity::RARE },
+
     // Epics
     { 21, "Reflect Matrix", "+20% laser reflect chance", UpgradeRarity::EPIC },
     { 22, "Overdrive Package", "+25% boost regen, -1s stall", UpgradeRarity::EPIC },
@@ -147,7 +149,7 @@ void DrawUpgradeIcon(int upgradeId, Vector2 center, float size, Color color) {
             DrawLineEx({ center.x - s * 0.5f, center.y - s * 0.5f }, { center.x + s * 0.5f, center.y + s * 0.5f }, 2.0f, color);
             break;
         }
-        case 5: case 15: { // Cooldown
+        case 5: case 15: case UPGRADE_BRAKE_BARRAGE: { // Cooldown
             DrawCircleLinesV(center, s * 0.75f, color);
             DrawLineEx({ center.x, center.y }, { center.x + s * 0.45f, center.y - s * 0.35f }, 2.5f, color);
             break;
@@ -250,6 +252,7 @@ static void FillDraftCards() {
     int eligibleCount = 0;
     for (int i = 0; i < UPGRADE_POOL_SIZE; i++) {
         if (upgradePool[i].id == 0) continue;
+        if (upgradePool[i].id == UPGRADE_BRAKE_BARRAGE && runMods.brakeBarrage) continue;
         if (upgradePool[i].rarity != currentDraftRarity) continue;
         eligible[eligibleCount++] = i;
     }

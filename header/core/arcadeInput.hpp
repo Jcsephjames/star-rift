@@ -27,7 +27,8 @@ inline float PadTurnRate(float slowRate, float fastRate) {
     if (pad < 0) return 0.0f;
     const float x = GetGamepadAxisMovement(pad, GAMEPAD_AXIS_LEFT_X);
     constexpr float deadZone = 0.18f;
-    const float rate = IsGamepadButtonDown(pad, GAMEPAD_BUTTON_RIGHT_FACE_DOWN) ? fastRate : slowRate;
+    const float rate = GetGamepadAxisMovement(pad, GAMEPAD_AXIS_LEFT_TRIGGER) > 0.25f
+        ? fastRate : slowRate;
     if (x > deadZone) return rate * (x - deadZone) / (1.0f - deadZone);
     if (x < -deadZone) return rate * (x + deadZone) / (1.0f - deadZone);
     return (IsGamepadButtonDown(pad, GAMEPAD_BUTTON_LEFT_FACE_RIGHT) ? slowRate : 0.0f)

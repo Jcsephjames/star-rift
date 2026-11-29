@@ -1,6 +1,6 @@
 # Star Rift
 
-**v1.0** — A top-down space shooter built with [raylib](https://www.raylib.com/) (C++17). Fight through escalating rift waves, draft run upgrades from scrap, survive asteroid fields, defeat faction bosses and the Death Star, then spend credits on ships and hangar upgrades.
+**v1.1 development branch** — A top-down space shooter built with [raylib](https://www.raylib.com/) (C++17). Fight through escalating rift waves, draft run upgrades from scrap, survive asteroid fields, defeat faction bosses and the Death Star, then spend credits on ships and hangar upgrades.
 
 ## Requirements
 
@@ -33,7 +33,7 @@ STAR_RIFT_RELEASE=1 make build
 
 ### Gamepad
 
-If raylib recognises your controller, use the left stick (or D-pad Left/Right) for slow turns. Hold A while steering with the left stick to turn quickly. Push the right stick up to boost or down to brake. Press Start to pause. Firing stays automatic. For ships with a quick turn, use the top face button. Use the D-pad to navigate, A to confirm, and B to go back. On the run summary, X restarts. Press Y on the main menu to open the gamepad controls. Hangar purchases and settings adjustments still use the keyboard.
+If raylib recognises your controller, use the left stick (or D-pad Left/Right) for slow turns. Hold LT while steering with the left stick to turn quickly. Push the right stick up to boost or down to brake. Press Start to pause. Firing stays automatic for laser-equipped ships. For ships with a quick turn, use the top face button. Use the D-pad to navigate, A to confirm, and B to go back. On the run summary, X restarts. Press Y on the main menu to open the gamepad controls. Hangar purchases and settings adjustments still use the keyboard.
 
 ## Project Layout
 
@@ -72,7 +72,7 @@ Press **C** on the main menu (or **P → Controls** in-game) for the full contro
 | In-game | A / D | Light rotate |
 | In-game | S | Brake |
 | In-game | Left Shift | Boost |
-| In-game | Space | Fire lasers |
+| In-game | Automatic | Fire lasers (25% rate while braking; 50% with Brake Barrage) |
 | In-game | P | Pause |
 | In-game | Backspace | Return to menu |
 | Pause menu | W / S | Navigate options |
@@ -211,6 +211,8 @@ Progress is stored in **`starrift_save.txt`** in the project root (same director
 The save includes credits, unlocked ships, hangar upgrades, high scores, per-ship stats, audio settings, difficulty preference, **rift victory count**, **asteroids victory count**, and run history. Delete the file to reset all progress.
 
 ## Version History
+
+- **v1.1 (in development)** — Arcade X-Wing art, a scalable 16:9 fullscreen arena, readable HUD and draft text, gamepad support with macOS mappings for the 8BitDo Ultimate 2C, and braking fire with the Rare Brake Barrage upgrade.
 
 - **v1.0** — Initial release: Rift Fight with card draft, boss waves, Death Star finale, endless mode; Asteroids Mode with three victory paths; eight hangar upgrades; nine unlockable ships; three difficulty tiers; pause menu and run summary; persistent credits and run history.
 

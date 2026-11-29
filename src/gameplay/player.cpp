@@ -78,7 +78,8 @@ void Player::Update(float deltaTime)
     isBraking = BrakeHeld();
     isBoosting = !IsBoostDisabled() && BoostHeld() && ship.boostTimer > 0.0f && !ship.boostStaller;
     ship.boostLogic(isBraking, deltaTime);
-    timeSinceLastShot += deltaTime;
+    // Charge the same cooldown more slowly while braking, including when switching mid-shot.
+    timeSinceLastShot += deltaTime * GetPrimaryFireRateScale(isBraking);
     const float moveSpeed = GetEffectiveSpeed();
     const float brakeFactor = 0.5f; // Hold S to move at 50% speed
     float speedMultiplier = isBraking ? brakeFactor : 1.0f;
@@ -102,9 +103,7 @@ void Player::Update(float deltaTime)
         position.y += sinf(rad) * moveSpeed * speedMultiplier * deltaTime;
     }
 
-    if (!isBraking) {
-        ship.TryAutoFire(timeSinceLastShot, effectiveCooldown, position, direction, shotSpeed, GetEffectiveDamage());
-    }
+    ship.TryAutoFire(timeSinceLastShot, effectiveCooldown, position, direction, shotSpeed, GetEffectiveDamage());
 
     UpdateLasers(deltaTime);
     UpdatePassiveLaser(deltaTime);

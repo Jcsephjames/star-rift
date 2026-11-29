@@ -25,6 +25,8 @@ struct DraftCard {
 Color GetUpgradeRarityColor(UpgradeRarity rarity);
 const char* GetUpgradeRarityName(UpgradeRarity rarity);
 const char* GetUpgradeTitle(int upgradeId);
+inline constexpr int UPGRADE_BRAKE_BARRAGE = 32;
+
 void DrawUpgradeIcon(int upgradeId, Vector2 center, float size, Color color);
 
 void InitCardDraft();

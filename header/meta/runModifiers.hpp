@@ -21,6 +21,7 @@ struct RunModifiers {
     float meleeDamageTakenMult = 1.0f;
     float reflectChance = 0.0f;
     float cooldownMult = 1.0f;
+    bool brakeBarrage = false;
     float speedMult = 1.0f;
     float tailshotMult = 3.0f;
     float scrapMult = 1.0f;
@@ -48,6 +49,7 @@ float GetEffectiveMaxHealth();
 int GetEffectiveDamage();
 float GetEffectiveLaserDamageMult();
 float GetEffectiveShotCooldown();
+float GetPrimaryFireRateScale(bool braking);
 float GetEffectiveSpeed();
 float GetEffectiveLaserDamageTaken(float damage);
 float GetEffectiveMeleeDamageTaken(float damage);
