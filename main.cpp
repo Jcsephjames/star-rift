@@ -1,3 +1,5 @@
+#include "arcadeInput.hpp"
+#include "arcadeText.hpp"
 #include <raylib.h>
 #include <algorithm>
 #include <cstring>
@@ -46,6 +48,7 @@ int main(int argc, char* argv[]) {
     InitAudio();
 
     LoadAllTextures();
+    LoadArcadeFont();
     InitShips();
     LoadGameData();
     if (devMode) {
@@ -80,7 +83,16 @@ int main(int argc, char* argv[]) {
         Color warmDark = (Color){ 18, 12, 10, 255 };
 
         BeginDrawing();
-        ClearBackground(BLACK);
+        // Decorative padding only: all gameplay, warnings and mouse input use the canvas.
+        ClearBackground({8, 11, 20, 255});
+        if (top > 0 || left > 0) {
+            DrawRectangleGradientV(0, 0, width, height, {16, 22, 37, 255}, {8, 11, 20, 255});
+            for (int i = 0; i < 260; ++i) {
+                const int x = (i * 1493 + 73) % width;
+                const int y = (i * 233 + i * i * 17 + 41) % height;
+                DrawPixel(x, y, {66, 81, 107, 255});
+            }
+        }
         BeginTextureMode(canvas);
         ClearBackground(spaceBlack);
 
@@ -117,7 +129,7 @@ int main(int argc, char* argv[]) {
             shipSelection.Update();
             shipSelection.Draw();
         
-            if (IsKeyPressed(KEY_ENTER) && shipSelection.IsCurrentShipUnlocked()) {
+            if (ConfirmPressed() && shipSelection.IsCurrentShipUnlocked()) {
                 player.SetStarshipType(shipSelection.GetSelectedShip());
                 runDifficulty = shipSelection.GetDifficulty();
                 ApplyDifficultySpawnSettings();
@@ -126,7 +138,7 @@ int main(int argc, char* argv[]) {
                 SaveGameData();
             }
         
-            if (IsKeyPressed(KEY_BACKSPACE)) {
+            if (BackPressed()) {
                 mainMenu.startGame = false;
                 asteroidsMode = false;
                 currentScreen = MAIN_MENU;
@@ -165,7 +177,7 @@ int main(int argc, char* argv[]) {
             PlayMusic(MusicId::MENU);
                 collections.Update();
                 collections.Draw();
-                if (IsKeyPressed(KEY_BACKSPACE)) {
+                if (BackPressed()) {
                     mainMenu.collections = false;
                     currentScreen = MAIN_MENU;
                 }
@@ -174,7 +186,7 @@ int main(int argc, char* argv[]) {
             PlayMusic(MusicId::MENU);
                 hangar.Update();
                 hangar.Draw();
-                if (IsKeyPressed(KEY_BACKSPACE)) {
+                if (BackPressed()) {
                     SaveGameData();
                     mainMenu.hangar = false;
                     currentScreen = MAIN_MENU;
@@ -184,7 +196,7 @@ int main(int argc, char* argv[]) {
             PlayMusic(MusicId::MENU);
                 runHistoryScreen.Update();
                 runHistoryScreen.Draw();
-                if (IsKeyPressed(KEY_BACKSPACE)) {
+                if (BackPressed()) {
                     mainMenu.runHistory = false;
                     currentScreen = MAIN_MENU;
                 }
@@ -193,7 +205,7 @@ int main(int argc, char* argv[]) {
             PlayMusic(MusicId::MENU);
                 settings.Update();
                 settings.Draw();
-                if (IsKeyPressed(KEY_BACKSPACE)) {
+                if (BackPressed()) {
                     SaveGameData();
                     mainMenu.settings = false;
                     currentScreen = MAIN_MENU;
@@ -210,6 +222,7 @@ int main(int argc, char* argv[]) {
     }
     SaveGameData();
     CloseAudio();
+    UnloadArcadeFont();
     UnloadAllTextures();
     UnloadRenderTexture(canvas);
     CloseWindow();

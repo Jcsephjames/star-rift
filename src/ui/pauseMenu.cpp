@@ -1,3 +1,4 @@
+#include "arcadeInput.hpp"
 #include "pauseMenu.hpp"
 #include "game.hpp"
 #include "globals.hpp"
@@ -25,29 +26,29 @@ void OpenPauseMenu() {
 
 void UpdatePauseMenu() {
     if (showControls) {
-        if (IsKeyPressed(KEY_P) || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_BACKSPACE)) {
+        if (PausePressed() || ConfirmPressed() || BackPressed()) {
             showControls = false;
         }
         return;
     }
 
-    if (IsKeyPressed(KEY_P)) {
+    if (PausePressed() || BackPressed()) {
         game.pauseMenuOpen = false;
         return;
     }
 
-    if (IsKeyPressed(KEY_S) || IsKeyPressed(KEY_DOWN)) {
+    if (IsKeyPressed(KEY_S) || (IsKeyPressed(KEY_DOWN) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN))) {
         pauseSelection++;
         if (pauseSelection >= PAUSE_OPTION_COUNT) pauseSelection = 0;
         PlaySfx(SfxId::MENU_NAVIGATE);
     }
-    if (IsKeyPressed(KEY_W) || IsKeyPressed(KEY_UP)) {
+    if (IsKeyPressed(KEY_W) || (IsKeyPressed(KEY_UP) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_UP))) {
         pauseSelection--;
         if (pauseSelection < 0) pauseSelection = PAUSE_OPTION_COUNT - 1;
         PlaySfx(SfxId::MENU_NAVIGATE);
     }
 
-    if (IsKeyPressed(KEY_ENTER)) {
+    if (ConfirmPressed()) {
         PlaySfx(SfxId::MENU_CONFIRM);
         switch (pauseSelection) {
             case 0:

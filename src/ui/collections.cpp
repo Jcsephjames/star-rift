@@ -1,3 +1,4 @@
+#include "arcadeInput.hpp"
 #include "collections.hpp"
 #include "globals.hpp"
 #include "textures.hpp"
@@ -10,15 +11,15 @@
 Collections::Collections() : selectedShipIndex(0) {}
 
 void Collections::Update() {
-    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+    if ((IsKeyPressed(KEY_LEFT) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT)) || IsKeyPressed(KEY_A)) {
         selectedShipIndex--;
         if (selectedShipIndex < 0) selectedShipIndex = MAX_SHIPS - 1;
     }
-    if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+    if ((IsKeyPressed(KEY_RIGHT) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) || IsKeyPressed(KEY_D)) {
         selectedShipIndex++;
         if (selectedShipIndex >= MAX_SHIPS) selectedShipIndex = 0;
     }
-    if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)) {
+    if (ConfirmPressed() || IsKeyPressed(KEY_SPACE)) {
         TryPurchaseShip(selectedShipIndex);
     }
 }

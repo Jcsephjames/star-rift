@@ -1,3 +1,4 @@
+#include "arcadeInput.hpp"
 #include "raylib.h"
 #include <vector>
 #include <stdio.h>
@@ -76,7 +77,7 @@ void Game::Update()
         return;
     }
 
-    if (IsKeyPressed(KEY_P)) {
+    if (PausePressed()) {
         OpenPauseMenu();
         return;
     }

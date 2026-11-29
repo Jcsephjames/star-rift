@@ -1,3 +1,4 @@
+#include "arcadeInput.hpp"
 #include <raylib.h>
 #include <vector>
 #include <math.h>
@@ -57,6 +58,8 @@ void Player::playerRotation(float deltaTime)
             direction += lightrotation * deltaTime; // light Rotate right
         }
     
+        direction += PadTurn() * rotationSpeed * deltaTime;
+
         // Keep direction in [0, 360)
         if (direction >= 360.0f) direction -= 360.0f;
         else if (direction < 0.0f) direction += 360.0f;
@@ -72,8 +75,8 @@ void Player::Update(float deltaTime)
     playerRotation(deltaTime);
     ship.ApplyControlMechanics(direction);
 
-    isBraking = IsKeyDown(KEY_S);
-    isBoosting = !IsBoostDisabled() && IsKeyDown(KEY_LEFT_SHIFT) && ship.boostTimer > 0.0f && !ship.boostStaller;
+    isBraking = BrakeHeld();
+    isBoosting = !IsBoostDisabled() && BoostHeld() && ship.boostTimer > 0.0f && !ship.boostStaller;
     ship.boostLogic(isBraking, deltaTime);
     timeSinceLastShot += deltaTime;
     const float moveSpeed = GetEffectiveSpeed();

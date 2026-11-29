@@ -1,3 +1,4 @@
+#include "arcadeInput.hpp"
 #include "runSummary.hpp"
 #include "globals.hpp"
 #include "game.hpp"
@@ -70,16 +71,16 @@ void UpdateRunSummary() {
     const bool riftVictoryChoice = game.victory && !game.endlessMode && enemiesOn && !asteroidsMode;
 
     if (riftVictoryChoice) {
-        if (IsKeyPressed(KEY_C) || IsKeyPressed(KEY_ENTER)) {
+        if (IsKeyPressed(KEY_C) || ConfirmPressed()) {
             game.ContinueEndless();
             return;
         }
     }
 
-    if (IsKeyPressed(KEY_M)) {
+    if (IsKeyPressed(KEY_M) || PadPressed(GAMEPAD_BUTTON_RIGHT_FACE_RIGHT)) {
         game.returnToMainMenu = true;
     }
-    if (IsKeyPressed(KEY_R)) {
+    if (IsKeyPressed(KEY_R) || PadPressed(GAMEPAD_BUTTON_RIGHT_FACE_LEFT)) {
         game.gameOver = false;
         game.InitGame();
     }

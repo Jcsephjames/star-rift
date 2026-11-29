@@ -1,3 +1,4 @@
+#include "arcadeText.hpp"
 #include "effects.hpp"
 #include "globals.hpp"
 #include "audio.hpp"
@@ -218,9 +219,16 @@ void DrawFloatingTexts() {
         if (!label->active) continue;
 
         float alpha = label->lifetime / label->maxLifetime;
-        int fontSize = 18;
-        int textWidth = MeasureText(label->text, fontSize);
-        DrawText(
+        int fontSize = 22;
+        int textWidth = ArcadeWidth(label->text, fontSize);
+        const int x = int(label->position.x - textWidth / 2.0f);
+        const int y = int(label->position.y);
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                if (dx || dy) DrawArcadeText(label->text, x + dx, y + dy, fontSize, Fade(BLACK, alpha));
+            }
+        }
+        DrawArcadeText(
             label->text,
             (int)(label->position.x - textWidth / 2.0f),
             (int)label->position.y,
@@ -289,7 +297,7 @@ void DrawEffects() {
         DrawCircleLinesV(empPulse.origin, empPulse.radius * 0.72f, Fade(empRing, fade * 0.6f));
 
         const char* label = "EMP";
-        int fontSize = 18;
+        int fontSize = 22;
         int textW = MeasureText(label, fontSize);
         DrawText(
             label,

@@ -1,3 +1,4 @@
+#include "arcadeInput.hpp"
 #include "stdio.h"
 #include "ship.hpp"
 #include "textures.hpp"
@@ -85,7 +86,8 @@ void Ship::TryAutoFire(float& timeSinceLastShot, float effectiveCooldown, Vector
 
 void Ship::ApplyControlMechanics(float& direction) const {
     if (!flipOnControl) return;
-    if (!IsKeyPressed(KEY_LEFT_CONTROL) && !IsKeyPressed(KEY_RIGHT_CONTROL)) return;
+    if (!IsKeyPressed(KEY_LEFT_CONTROL) && !IsKeyPressed(KEY_RIGHT_CONTROL)
+        && !PadPressed(GAMEPAD_BUTTON_RIGHT_FACE_UP)) return;
 
     direction += 180.0f;
     if (direction >= 360.0f) direction -= 360.0f;
@@ -126,7 +128,7 @@ void Ship::boostLogic(bool isBraking, float deltaTime)
     }
     if (boostTimer >= maxBoost) {
         boostTimer = maxBoost;
-    } else if (!IsKeyDown(KEY_LEFT_SHIFT) && !boostStaller && !isBraking) {
+    } else if (!BoostHeld() && !boostStaller && !isBraking) {
         boostTimer += 300.0f * runMods.boostRegenMult * deltaTime;
     }
 }

@@ -31,6 +31,10 @@ STAR_RIFT_RELEASE=1 make build
 ./game --dev
 ```
 
+### Gamepad
+
+If raylib recognises your controller, use the left stick (or D-pad Left/Right) to steer, right bumper to boost, left bumper to brake and Start to pause. Firing stays automatic. For ships with a quick turn, use the top face button. Use the D-pad to navigate, the bottom face button to confirm, and the right face button to go back. On the run summary, the left face button restarts. Hangar purchases and settings adjustments still use the keyboard.
+
 ## Project Layout
 
 [Jump to quick file links](#quick-file-links).
@@ -47,7 +51,7 @@ src/meta/             Credits, hangar upgrades, card draft, run history
 
 ## Display
 
-Star Rift opens in borderless fullscreen and scales a 1440 × 810 (16:9) playfield to fit your display without stretching. On 16:9 monitors and TVs it fills the screen; other aspect ratios get black bars. Press **F11** (or **Fn + F11**) to switch to a resizable window.
+Star Rift opens in borderless fullscreen and scales a 1440 × 810 (16:9) playfield to fit your display without stretching. On 16:9 monitors and TVs it fills the screen; other aspect ratios get decorative padding outside the playable area. Press **F11** (or **Fn + F11**) to switch to a resizable window.
 
 ## Controls
 

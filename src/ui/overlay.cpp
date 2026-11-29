@@ -1,3 +1,4 @@
+#include "arcadeText.hpp"
 #include "raylib.h"
 #include "overlay.hpp"
 #include "globals.hpp"
@@ -161,7 +162,7 @@ void ScoreDisplay::Draw(int score) const
 {
     Color backboxColor = { 35, 35, 35, 150 };
     DrawRectangle(position.x, position.y, width, height, backboxColor);
-    DrawText(TextFormat("Score: %d", score), position.x + 10, position.y + 5, 20, WHITE);
+    DrawArcadeText(TextFormat("Score: %d", score), position.x + 10, position.y + 5, 20, WHITE);
 }
 
 void ScoreDisplay::DrawWithGoals(int score, float timeSeconds, int clears) const
@@ -187,16 +188,16 @@ void ScoreDisplay::DrawWithGoals(int score, float timeSeconds, int clears) const
         clears, ASTEROIDS_VICTORY_CLEARS
     );
 
-    float boxWidth = (float)MeasureText(milestone, milestoneFontSize) + 20.0f;
+    float boxWidth = (float)ArcadeWidth(milestone, milestoneFontSize) + 20.0f;
     if (boxWidth < width) boxWidth = width;
     float boxHeight = height + milestoneRowHeight;
 
     DrawRectangle(position.x, position.y, boxWidth, boxHeight, backboxColor);
-    DrawText(TextFormat("Score: %d", score), position.x + 10, position.y + 5, mainFontSize, WHITE);
+    DrawArcadeText(TextFormat("Score: %d", score), position.x + 10, position.y + 5, mainFontSize, WHITE);
 
     int milestoneX = position.x + 10;
     int milestoneY = position.y + (int)height - 2;
-    DrawText(milestone, milestoneX, milestoneY, milestoneFontSize, (Color){ 120, 125, 140, 220 });
+    DrawArcadeText(milestone, milestoneX, milestoneY, milestoneFontSize, (Color){ 120, 125, 140, 220 });
 }
 
 KillsDisplay::KillsDisplay(Vector2 pos, OverlaySize overlaySize)
@@ -225,7 +226,7 @@ void KillsDisplay::Draw(int kills) const
 {
     Color backboxColor = { 35, 35, 35, 150 };
     DrawRectangle(position.x, position.y, width, height, backboxColor);
-    DrawText(TextFormat("Kills: %d", kills), position.x + 10, position.y + 5, 20, WHITE);
+    DrawArcadeText(TextFormat("Kills: %d", kills), position.x + 10, position.y + 5, 20, WHITE);
 }
 TimeDisplay::TimeDisplay(Vector2 pos, OverlaySize overlaySize)
 {
@@ -251,7 +252,7 @@ TimeDisplay::TimeDisplay(Vector2 pos, OverlaySize overlaySize)
 void TimeDisplay::Draw(float time) const{
     Color backboxColor = { 35, 35, 35, 150 }; // Semi-transparent black background
     DrawRectangle(position.x, position.y, width, height, backboxColor);
-    DrawText(TextFormat("Time: %.1f", currentRun.time), position.x + 10, position.y + 5, 20, WHITE);
+    DrawArcadeText(TextFormat("Time: %.1f", currentRun.time), position.x + 10, position.y + 5, 20, WHITE);
 }
 
 WaveDisplay::WaveDisplay(Vector2 pos, OverlaySize overlaySize)
@@ -290,13 +291,13 @@ void WaveDisplay::Draw(int wave) const
         float boxHeight = height + milestoneRowHeight;
 
         DrawRectangle(position.x, position.y, boxWidth, boxHeight, backboxColor);
-        DrawText(label, position.x + 10, position.y + 5, mainFontSize, labelColor);
+        DrawArcadeText(label, position.x + 10, position.y + 5, mainFontSize, labelColor);
 
         const char* milestone = TextFormat("Boss %d · Finale %d", RIFT_BOSS_WAVE, RIFT_FINALE_WAVE);
-        int milestoneWidth = MeasureText(milestone, milestoneFontSize);
+        int milestoneWidth = ArcadeWidth(milestone, milestoneFontSize);
         int milestoneX = position.x + 10;
         int milestoneY = position.y + (int)height - 2;
-        DrawText(milestone, milestoneX, milestoneY, milestoneFontSize, (Color){ 120, 125, 140, 220 });
+        DrawArcadeText(milestone, milestoneX, milestoneY, milestoneFontSize, (Color){ 120, 125, 140, 220 });
         return;
     }
 
@@ -308,7 +309,7 @@ void WaveDisplay::Draw(int wave) const
     float boxWidth = showMilestones ? 210.0f : width;
 
     DrawRectangle(position.x, position.y, boxWidth, boxHeight, backboxColor);
-    DrawText(label, position.x + 10, position.y + 5, mainFontSize, labelColor);
+    DrawArcadeText(label, position.x + 10, position.y + 5, mainFontSize, labelColor);
 
     if (!showMilestones) return;
 
@@ -317,8 +318,8 @@ void WaveDisplay::Draw(int wave) const
     const int markerGap = 8;
     const char* bossMarker = TextFormat("Boss %d", RIFT_BOSS_WAVE);
     const char* finaleMarker = TextFormat("Finale %d", RIFT_FINALE_WAVE);
-    int bossWidth = MeasureText(bossMarker, milestoneFontSize);
-    int sepWidth = MeasureText(" · ", milestoneFontSize);
+    int bossWidth = ArcadeWidth(bossMarker, milestoneFontSize);
+    int sepWidth = ArcadeWidth(" · ", milestoneFontSize);
 
     bool bossReached = wave >= RIFT_BOSS_WAVE;
     bool finaleNext = wave >= RIFT_BOSS_WAVE;
@@ -331,9 +332,9 @@ void WaveDisplay::Draw(int wave) const
         ? (Color){ (unsigned char)(180 * pulse), (unsigned char)(220 * pulse), 255, 255 }
         : (Color){ 120, 125, 140, 220 };
 
-    DrawText(bossMarker, markerX, markerY, milestoneFontSize, bossColor);
-    DrawText(" · ", markerX + bossWidth, markerY, milestoneFontSize, (Color){ 90, 90, 100, 180 });
-    DrawText(finaleMarker, markerX + bossWidth + sepWidth, markerY, milestoneFontSize, finaleColor);
+    DrawArcadeText(bossMarker, markerX, markerY, milestoneFontSize, bossColor);
+    DrawArcadeText(" · ", markerX + bossWidth, markerY, milestoneFontSize, (Color){ 90, 90, 100, 180 });
+    DrawArcadeText(finaleMarker, markerX + bossWidth + sepWidth, markerY, milestoneFontSize, finaleColor);
 }
 
 ScrapDisplay::ScrapDisplay(Vector2 pos, OverlaySize overlaySize)
@@ -362,7 +363,7 @@ void ScrapDisplay::Draw(int scrap) const
 {
     Color backboxColor = { 35, 35, 35, 150 };
     DrawRectangle(position.x, position.y, width, height, backboxColor);
-    DrawText(TextFormat("Scrap: %d", scrap), position.x + 10, position.y + 5, 20, (Color){ 210, 170, 110, 255 });
+    DrawArcadeText(TextFormat("Scrap: %d", scrap), position.x + 10, position.y + 5, 20, (Color){ 210, 170, 110, 255 });
 }
 
 void HealthBar::Draw(float lifebar) const
@@ -460,8 +461,8 @@ void DrawGameOverlay(const Player& player, float life, float boost, bool isStall
         timeDisplay.Draw(time);
         if (game.endlessMode) {
             const char* endlessLabel = "ENDLESS";
-            int labelWidth = MeasureText(endlessLabel, 12);
-            DrawText(endlessLabel, gameWidth - labelWidth - 14, 88, 12, (Color){ 255, 210, 80, 255 });
+            int labelWidth = ArcadeWidth(endlessLabel, 12);
+            DrawArcadeText(endlessLabel, gameWidth - labelWidth - 14, 88, 12, (Color){ 255, 210, 80, 255 });
         }
     }
     if ((!player.bellowY) && (directionPointerOn)) {
@@ -470,7 +471,7 @@ void DrawGameOverlay(const Player& player, float life, float boost, bool isStall
     if (player.bellowY && !yWrapping) {
         const char* warning = "Return to the rift!";
         const int fontSize = 24;
-        const int textWidth = MeasureText(warning, fontSize);
+        const int textWidth = ArcadeWidth(warning, fontSize);
         const int x = gameWidth / 2 - textWidth / 2;
         const int y = 36;
 
@@ -483,7 +484,7 @@ void DrawGameOverlay(const Player& player, float life, float boost, bool isStall
         };
 
         DrawRectangle(x - 14, y - 8, textWidth + 28, fontSize + 16, (Color){ 25, 0, 0, 190 });
-        DrawText(warning, x, y, fontSize, warnColor);
+        DrawArcadeText(warning, x, y, fontSize, warnColor);
     }
     if (debugging){
 

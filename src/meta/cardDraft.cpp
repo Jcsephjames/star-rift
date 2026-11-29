@@ -1,3 +1,5 @@
+#include "arcadeInput.hpp"
+#include "arcadeText.hpp"
 #include "cardDraft.hpp"
 #include "runModifiers.hpp"
 #include "globals.hpp"
@@ -302,8 +304,8 @@ void CheckCardDraftTrigger() {
     PlaySfx(SfxId::CARD_DRAFT_OPEN);
 }
 
-static constexpr float DRAFT_CARD_W = 200.0f;
-static constexpr float DRAFT_CARD_H = 180.0f;
+static constexpr float DRAFT_CARD_W = 290.0f;
+static constexpr float DRAFT_CARD_H = 208.0f;
 static constexpr float DRAFT_CARD_GAP = 22.0f;
 static constexpr float DRAFT_CARD_Y_OFFSET = 20.0f;
 
@@ -329,11 +331,11 @@ static void ConfirmDraftSelection() {
 void UpdateCardDraft() {
     if (!draftOpen) return;
 
-    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+    if ((IsKeyPressed(KEY_LEFT) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT)) || IsKeyPressed(KEY_A)) {
         draftSelection--;
         if (draftSelection < 0) draftSelection = CARD_DRAFT_COUNT - 1;
     }
-    if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+    if ((IsKeyPressed(KEY_RIGHT) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) || IsKeyPressed(KEY_D)) {
         draftSelection++;
         if (draftSelection >= CARD_DRAFT_COUNT) draftSelection = 0;
     }
@@ -344,19 +346,18 @@ void UpdateCardDraft() {
             return;
         }
     }
-    if (IsKeyPressed(KEY_ENTER)) {
+    if (ConfirmPressed()) {
         ConfirmDraftSelection();
         return;
     }
 
+    if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return;
     Vector2 mouse = GetMousePosition();
     for (int i = 0; i < CARD_DRAFT_COUNT; i++) {
         if (!CheckCollisionPointRec(mouse, GetDraftCardRect(i))) continue;
         draftSelection = i;
-        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-            ConfirmDraftSelection();
-        }
-        break;
+        ConfirmDraftSelection();
+        return;
     }
 }
 
@@ -373,19 +374,19 @@ static void DrawDraftCard(const DraftCard& card, float x, float y, float w, floa
     }
 
     const char* rarityName = GetUpgradeRarityName(card.rarity);
-    int rarityFont = 12;
-    DrawText(rarityName, (int)(x + 14), (int)(y + 10), rarityFont, accent);
+    int rarityFont = 15;
+    DrawArcadeText(rarityName, (int)(x + 14), (int)(y + 10), rarityFont, accent);
 
     Vector2 iconCenter = { x + w / 2.0f, y + 72.0f };
     DrawUpgradeIcon(card.upgradeId, iconCenter, 48.0f, accent);
 
-    DrawText(card.title, (int)(x + 14), (int)(y + 108), 16, WHITE);
-    DrawTextEx(GetFontDefault(), card.description, (Vector2){ x + 14, y + 132 }, 13.0f, 1.3f, LIGHTGRAY);
+    DrawArcadeText(card.title, (int)(x + 14), (int)(y + 108), 22, WHITE);
+    DrawArcadeText(card.description, int(x + 14), int(y + 142), 17, RAYWHITE);
 
     const char* warning = GetUpgradeTradeOffWarning(card.upgradeId);
     if (warning) {
         const Color warnColor = { 255, 80, 80, 255 };
-        DrawTextEx(GetFontDefault(), warning, (Vector2){ x + 14, y + 152 }, 12.0f, 1.2f, warnColor);
+        DrawArcadeText(warning, int(x + 14), int(y + 166), 15, warnColor);
     }
 }
 
@@ -397,37 +398,38 @@ void DrawCardDraft() {
     Color draftColor = GetUpgradeRarityColor(currentDraftRarity);
     char title[64];
     snprintf(title, sizeof(title), "%s DRAFT", GetUpgradeRarityName(currentDraftRarity));
-    DrawText(title, gameWidth / 2 - MeasureText(title, 28) / 2, 72, 28, draftColor);
+    DrawArcadeText(title, gameWidth / 2 - ArcadeWidth(title, 28) / 2, 72, 28, draftColor);
 
     const char* subtitle = "Choose an upgrade";
-    DrawText(subtitle, gameWidth / 2 - MeasureText(subtitle, 18) / 2, 108, 18, (Color){ 210, 170, 110, 255 });
+    DrawArcadeText(subtitle, gameWidth / 2 - ArcadeWidth(subtitle, 18) / 2, 108, 18, (Color){ 210, 170, 110, 255 });
 
     char milestone[64];
-    snprintf(milestone, sizeof(milestone), "Next upgrade at %d scrap", nextDraftMilestone);
-    DrawText(milestone, gameWidth / 2 - MeasureText(milestone, 16) / 2, 132, 16, GRAY);
+    snprintf(milestone, sizeof(milestone), "Scrap collected: %d / %d", currentRun.scrap, nextDraftMilestone);
+    DrawArcadeText(milestone, gameWidth / 2 - ArcadeWidth(milestone, 20) / 2, 136, 20, RAYWHITE);
 
     for (int i = 0; i < CARD_DRAFT_COUNT; i++) {
         Rectangle rect = GetDraftCardRect(i);
         DrawDraftCard(draftCards[i], rect.x, rect.y, rect.width, rect.height, i == draftSelection);
         char keyHint[4];
         snprintf(keyHint, sizeof(keyHint), "%d", i + 1);
-        DrawText(keyHint, (int)(rect.x + rect.width - 24), (int)(rect.y + rect.height - 28), 16, DARKGRAY);
+        DrawArcadeText(keyHint, (int)(rect.x + rect.width - 24), (int)(rect.y + rect.height - 28), 16, LIGHTGRAY);
     }
 
-    const char* hint = "Click a card   |   A / D or 1-4 to browse   |   ENTER to choose";
+    const char* hint = ArcadePad() >= 0 ? "D-pad: Browse    |    Bottom face button: Choose"
+        : "Click a card   |   A / D to browse   |   Enter or 1–4 to choose";
     Rectangle firstCard = GetDraftCardRect(0);
-    DrawText(hint, gameWidth / 2 - MeasureText(hint, 16) / 2, (int)(firstCard.y + firstCard.height + 36), 16, WHITE);
+    DrawArcadeText(hint, gameWidth / 2 - ArcadeWidth(hint, 16) / 2, (int)(firstCard.y + firstCard.height + 36), 16, WHITE);
 }
 
 void DrawActiveBuildSummary(int x, int y) {
     if (runMods.acquiredCount <= 0) return;
 
     const char* label = "Build:";
-    DrawText(label, x, y + 6, 14, GRAY);
+    DrawArcadeText(label, x, y + 6, 14, GRAY);
 
     float iconSize = 28.0f;
     float gap = 6.0f;
-    float startX = x + MeasureText(label, 14) + 10.0f;
+    float startX = x + ArcadeWidth(label, 14) + 10.0f;
 
     for (int i = 0; i < runMods.acquiredCount; i++) {
         const AcquiredUpgrade& upgrade = runMods.acquired[i];
