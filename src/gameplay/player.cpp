@@ -18,7 +18,7 @@ Player::Player() {
 }
 void Player::InitPlayer()
 {
-    position = {500.0f, 400.0f};
+    position = {gameWidth / 2.0f, gameHeight / 2.0f};
     direction = 0.0f;
     player.maxHealth = GetEffectiveMaxHealth();
     life = player.maxHealth;

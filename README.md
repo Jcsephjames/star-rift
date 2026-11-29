@@ -45,6 +45,10 @@ src/meta/             Credits, hangar upgrades, card draft, run history
 .venv/bin/            Build, run, and clean scripts invoked by make
 ```
 
+## Display
+
+Star Rift opens in borderless fullscreen and scales a 1440 × 810 (16:9) playfield to fit your display without stretching. On 16:9 monitors and TVs it fills the screen; other aspect ratios get black bars. Press **F11** (or **Fn + F11**) to switch to a resizable window.
+
 ## Controls
 
 Press **C** on the main menu (or **P → Controls** in-game) for the full controls overlay.

@@ -10,11 +10,11 @@ ShipSelection shipSelection;
 
 int starshipType = 0; // Default starship type
 
-const int screenWidth = 1000;
-const int screenHeight = 800;
+const int screenWidth = 1440;
+const int screenHeight = 810;
 
-const int gameWidth = 1000;
-const int gameHeight = 800;
+const int gameWidth = screenWidth;
+const int gameHeight = screenHeight;
 
 // ASTEROIDS
 bool asteroidsMode = false;

@@ -33,8 +33,8 @@ int main(int argc, char* argv[]) {
 
     // Initialization
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
-    InitWindow(screenWidth, screenHeight, "Star Rift");
-    SetWindowMinSize(500, 400);
+    InitWindow(screenWidth * 3 / 4, screenHeight * 3 / 4, "Star Rift");
+    SetWindowMinSize(screenWidth / 2, screenHeight / 2);
     ToggleBorderlessWindowed();
     RenderTexture2D canvas = LoadRenderTexture(screenWidth, screenHeight);
     if (canvas.id == 0) {
