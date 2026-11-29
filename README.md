@@ -108,7 +108,7 @@ Above the menu you'll see:
 
 ### Rift Fight
 
-The main survival mode. Enemies and asteroids spawn in escalating waves (~40 seconds each). Score is kills; survival time is tracked separately for records. Pick a difficulty before launch:
+The main survival mode. Enemies and asteroids spawn in escalating waves (40 seconds for normal waves). The HUD counts down to the next wave, and a brief banner announces it. Boss waves wait for the boss to be defeated. Score is kills; survival time is tracked separately for records. Pick a difficulty before launch:
 
 | Difficulty | Effect |
 |------------|--------|
@@ -128,6 +128,8 @@ The main survival mode. Enemies and asteroids spawn in escalating waves (~40 sec
 |------|------|-------|
 | 10 | Mini-boss | Rebellion pilots face the **Shlasher**; Empire pilots face the **Falcon** |
 | 20 | **Death Star** | Final boss — destroy it to win |
+
+Both bosses have a named health bar. Wave 10 has 250 HP and up to 16 ships at once on Rift difficulty; wave 20 has 1,800 HP and up to 20. Reinforcements arrive in pairs when there is room, with higher caps on Surge and Collapse.
 
 After victory, the run summary offers **Continue endless** (waves keep climbing past 20 with escalating pressure), **Restart**, or **Return to menu**. Victory credits are locked in when you win; endless play is for glory and high scores.
 
@@ -212,7 +214,7 @@ The save includes credits, unlocked ships, hangar upgrades, high scores, per-shi
 
 ## Version History
 
-- **v1.1 (in development)** — Arcade X-Wing art, a scalable 16:9 fullscreen arena, readable HUD and draft text, gamepad support with macOS mappings for the 8BitDo Ultimate 2C, and braking fire with the Rare Brake Barrage upgrade.
+- **v1.1 (in development)** — Arcade X-Wing art, a scalable 16:9 fullscreen arena, readable HUD and draft text, gamepad support with macOS mappings for the 8BitDo Ultimate 2C, braking fire with the Rare Brake Barrage upgrade, tougher boss encounters, a pixel Death Star, wave countdowns and clearer boost visuals and audio.
 
 - **v1.0** — Initial release: Rift Fight with card draft, boss waves, Death Star finale, endless mode; Asteroids Mode with three victory paths; eight hangar upgrades; nine unlockable ships; three difficulty tiers; pause menu and run summary; persistent credits and run history.
 

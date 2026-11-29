@@ -14,6 +14,7 @@ struct EngineExhaustParams {
     bool neonColors;
     bool ionColors;
     float time;
+    int particleMultiplier = 1;
 };
 
 void InitEngineExhaust();

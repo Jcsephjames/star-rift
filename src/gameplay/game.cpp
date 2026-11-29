@@ -157,7 +157,7 @@ void Game::Draw() {
     } else if (pauseMenuOpen) {
         DrawPauseMenu();
     } else if (enemiesOn && !asteroidsMode && !gameOver) {
-        DrawActiveBuildSummary(10, 130);
+        DrawActiveBuildSummary(10, 172);
     }
 
     if (gameOver) {

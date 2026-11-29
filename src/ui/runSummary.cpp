@@ -1,3 +1,4 @@
+#include "arcadeText.hpp"
 #include "arcadeInput.hpp"
 #include "runSummary.hpp"
 #include "globals.hpp"
@@ -87,11 +88,11 @@ void UpdateRunSummary() {
 }
 
 static void DrawUpgradeRecap(int panelX, int panelY, int panelWidth, int startY, int maxHeight) {
-    DrawText("Build Recap", panelX + 24, startY, 16, YELLOW);
+    DrawArcadeText("Build Recap", panelX + 24, startY, 16, YELLOW);
     int y = startY + 24;
 
     if (runMods.acquiredCount <= 0) {
-        DrawText("No upgrades acquired", panelX + 24, y, 14, DARKGRAY);
+        DrawArcadeText("No upgrades acquired", panelX + 24, y, 14, DARKGRAY);
         return;
     }
 
@@ -125,12 +126,12 @@ static void DrawUpgradeRecap(int panelX, int panelY, int panelWidth, int startY,
         const char* rarityName = GetUpgradeRarityName(runMods.acquired[i].rarity);
         Color rarityColor = GetUpgradeRarityColor(runMods.acquired[i].rarity);
         snprintf(line, sizeof(line), "- %s (%s)", title, rarityName);
-        DrawText(line, panelX + 24, textY + i * 16, 13, rarityColor);
+        DrawArcadeText(line, panelX + 24, textY + i * 16, 13, rarityColor);
     }
 
     if (runMods.acquiredCount > maxLines) {
         snprintf(line, sizeof(line), "... +%d more", runMods.acquiredCount - maxLines);
-        DrawText(line, panelX + 24, textY + maxLines * 16, 13, DARKGRAY);
+        DrawArcadeText(line, panelX + 24, textY + maxLines * 16, 13, DARKGRAY);
     }
 }
 
@@ -149,37 +150,37 @@ static int DrawCreditBreakdown(int x, int y, bool isRift, int kills, int scrap, 
 
     if (isRift) {
         snprintf(line, sizeof(line), "Kills:  %d x 3  = %d", kills, killPart);
-        DrawText(line, x, lineY, 14, LIGHTGRAY);
+        DrawArcadeText(line, x, lineY, 14, LIGHTGRAY);
         lineY += lineHeight;
 
         snprintf(line, sizeof(line), "Scrap:  %d / 4  = %d", scrap, scrapPart);
-        DrawText(line, x, lineY, 14, LIGHTGRAY);
+        DrawArcadeText(line, x, lineY, 14, LIGHTGRAY);
         lineY += lineHeight;
 
         char timeStr[32];
         FormatPlayTime(time, timeStr, sizeof(timeStr));
         snprintf(line, sizeof(line), "Time:   %s / 2  = %d", timeStr, timePart);
-        DrawText(line, x, lineY, 14, LIGHTGRAY);
+        DrawArcadeText(line, x, lineY, 14, LIGHTGRAY);
         lineY += lineHeight;
 
         snprintf(line, sizeof(line), "Wave:   %d x 8  = %d", wave, wavePart);
-        DrawText(line, x, lineY, 14, LIGHTGRAY);
+        DrawArcadeText(line, x, lineY, 14, LIGHTGRAY);
         lineY += lineHeight;
 
         if (victory) {
             snprintf(line, sizeof(line), "Victory bonus:  %d", victoryPart);
-            DrawText(line, x, lineY, 14, (Color){ 120, 255, 160, 255 });
+            DrawArcadeText(line, x, lineY, 14, (Color){ 120, 255, 160, 255 });
             lineY += lineHeight;
         }
     } else {
         snprintf(line, sizeof(line), "Scrap:  %d / 4  = %d", scrap, scrapPart);
-        DrawText(line, x, lineY, 14, LIGHTGRAY);
+        DrawArcadeText(line, x, lineY, 14, LIGHTGRAY);
         lineY += lineHeight;
 
         char timeStr[32];
         FormatPlayTime(time, timeStr, sizeof(timeStr));
         snprintf(line, sizeof(line), "Time:   %s / 2  = %d", timeStr, timePart);
-        DrawText(line, x, lineY, 14, LIGHTGRAY);
+        DrawArcadeText(line, x, lineY, 14, LIGHTGRAY);
         lineY += lineHeight;
     }
 
@@ -187,12 +188,12 @@ static int DrawCreditBreakdown(int x, int y, bool isRift, int kills, int scrap, 
     lineY += 8;
 
     if (time < 5.0f) {
-        DrawText("Run too short for credits", x, lineY, 14, DARKGRAY);
+        DrawArcadeText("Run too short for credits", x, lineY, 14, DARKGRAY);
     } else {
         snprintf(line, sizeof(line), "Total:  +%d Credits", lastRunCreditsEarned);
-        DrawText(line, x, lineY, 16, (Color){ 120, 220, 255, 255 });
+        DrawArcadeText(line, x, lineY, 16, (Color){ 120, 220, 255, 255 });
         if (belowMin) {
-            DrawText("(minimum 5 credits)", x + 180, lineY + 2, 12, DARKGRAY);
+            DrawArcadeText("(minimum 5 credits)", x + 180, lineY + 2, 12, DARKGRAY);
         }
     }
 
@@ -216,20 +217,20 @@ static void DrawRecordCallouts(int panelX, int panelY, int panelWidth, int y) {
 
     if (newSurvivalRecord) {
         snprintf(msg, sizeof(msg), "NEW SURVIVAL RECORD!");
-        DrawText(msg, cx - MeasureText(msg, 16) / 2, y, 16, calloutColor);
+        DrawArcadeText(msg, cx - ArcadeWidth(msg, 16) / 2, y, 16, calloutColor);
         y += 22;
     }
     if (newGlobalAsteroidsRecord) {
         snprintf(msg, sizeof(msg), "NEW ASTEROIDS HIGH SCORE!");
-        DrawText(msg, cx - MeasureText(msg, 16) / 2, y, 16, calloutColor);
+        DrawArcadeText(msg, cx - ArcadeWidth(msg, 16) / 2, y, 16, calloutColor);
         y += 22;
     }
     if (newShipBest) {
         const ShipStats* ship = shipSelection.GetShip(player.starshipType);
         const char* shipName = ship ? ship->name.c_str() : "this ship";
         snprintf(msg, sizeof(msg), "NEW PERSONAL BEST ON %s!", shipName);
-        int fontSize = MeasureText(msg, 16) > panelWidth - 48 ? 14 : 16;
-        DrawText(msg, cx - MeasureText(msg, fontSize) / 2, y, fontSize, calloutColor);
+        int fontSize = ArcadeWidth(msg, 16) > panelWidth - 48 ? 14 : 16;
+        DrawArcadeText(msg, cx - ArcadeWidth(msg, fontSize) / 2, y, fontSize, calloutColor);
     }
 }
 
@@ -271,17 +272,17 @@ void DrawRunSummary() {
     }
     const int titleSize = 28;
     Color titleColor = game.victory ? (Color){ 120, 255, 160, 255 } : (Color){ 210, 170, 110, 255 };
-    DrawText(title, panelX + panelWidth / 2 - MeasureText(title, titleSize) / 2,
+    DrawArcadeText(title, panelX + panelWidth / 2 - ArcadeWidth(title, titleSize) / 2,
              (int)panelY + 18, titleSize, titleColor);
 
     if (riftVictoryChoice) {
         const char* victoryMsg = game.victoryMessage[0] != '\0'
             ? game.victoryMessage
             : "Victory!";
-        DrawText(victoryMsg, panelX + panelWidth / 2 - MeasureText(victoryMsg, 14) / 2,
+        DrawArcadeText(victoryMsg, panelX + panelWidth / 2 - ArcadeWidth(victoryMsg, 14) / 2,
                  (int)panelY + 52, 14, (Color){ 180, 230, 200, 255 });
         const char* endlessPrompt = "Waves continue past the Death Star — how far can you go?";
-        DrawText(endlessPrompt, panelX + panelWidth / 2 - MeasureText(endlessPrompt, 13) / 2,
+        DrawArcadeText(endlessPrompt, panelX + panelWidth / 2 - ArcadeWidth(endlessPrompt, 13) / 2,
                  (int)panelY + 72, 13, (Color){ 255, 210, 80, 255 });
     } else if (game.victory) {
         const char* victoryMsg = game.victoryMessage[0] != '\0'
@@ -290,10 +291,10 @@ void DrawRunSummary() {
         if (game.endlessMode) {
             char endlessMsg[96];
             snprintf(endlessMsg, sizeof(endlessMsg), "Endless run ended at Wave %d", wave);
-            DrawText(endlessMsg, panelX + panelWidth / 2 - MeasureText(endlessMsg, 14) / 2,
+            DrawArcadeText(endlessMsg, panelX + panelWidth / 2 - ArcadeWidth(endlessMsg, 14) / 2,
                      (int)panelY + 52, 14, (Color){ 180, 230, 200, 255 });
         } else {
-            DrawText(victoryMsg, panelX + panelWidth / 2 - MeasureText(victoryMsg, 14) / 2,
+            DrawArcadeText(victoryMsg, panelX + panelWidth / 2 - ArcadeWidth(victoryMsg, 14) / 2,
                      (int)panelY + 52, 14, (Color){ 180, 230, 200, 255 });
         }
     } else {
@@ -301,7 +302,7 @@ void DrawRunSummary() {
         const char* shipName = ship ? ship->name.c_str() : "Unknown";
         char subtitle[64];
         snprintf(subtitle, sizeof(subtitle), "%s  |  %s", shipName, isRift ? "Rift Fight" : "Asteroids");
-        DrawText(subtitle, panelX + panelWidth / 2 - MeasureText(subtitle, 14) / 2,
+        DrawArcadeText(subtitle, panelX + panelWidth / 2 - ArcadeWidth(subtitle, 14) / 2,
                  (int)panelY + 52, 14, LIGHTGRAY);
     }
 
@@ -341,7 +342,7 @@ void DrawRunSummary() {
     const int leftCol = (int)panelX + 24;
     const int rightCol = (int)panelX + panelWidth / 2 + 8;
 
-    DrawText("Credit Breakdown", leftCol, y, 16, YELLOW);
+    DrawArcadeText("Credit Breakdown", leftCol, y, 16, YELLOW);
     DrawCreditBreakdown(leftCol, y + 24, isRift, kills, currentRun.scrap, currentRun.time, wave, game.victory);
 
     if (isRift) {
@@ -354,6 +355,6 @@ void DrawRunSummary() {
         : (ArcadePad() >= 0 ? "X: Restart   |   B: Return to menu" : "R: Restart   |   M: Return to menu");
     int hintY = (int)(panelY + panelHeight) - 32;
     DrawCreditGoalNudge(panelX + panelWidth / 2, hintY - 22, 14);
-    Color hintColor = riftVictoryChoice ? (Color){ 255, 210, 80, 255 } : DARKGRAY;
-    DrawText(hint, panelX + panelWidth / 2 - MeasureText(hint, 14) / 2, hintY, 14, hintColor);
+    Color hintColor = riftVictoryChoice ? (Color){ 255, 210, 80, 255 } : RAYWHITE;
+    DrawArcadeText(hint, panelX + panelWidth / 2 - ArcadeWidth(hint, 14) / 2, hintY, 14, hintColor);
 }

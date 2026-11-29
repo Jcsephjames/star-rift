@@ -1,4 +1,5 @@
 #include "enemies.hpp"
+#include "arcadeText.hpp"
 #include "audio.hpp"
 #include <cmath>
 #include <vector>
@@ -38,10 +39,10 @@ static const int RARE_SCRAP = 22;
 static const float ELITE_HEALTH = 25.0f;
 static const float ELITE_DROP = 15.0f;
 static const int ELITE_SCRAP = 38;
-static const float FALCON_HEALTH = 50.0f;
+static const float FALCON_HEALTH = 250.0f;
 static const float FALCON_DROP = 100.0f;
 static const int FALCON_SCRAP = 92;
-static const float DEATH_STAR_HEALTH = 220.0f;
+static const float DEATH_STAR_HEALTH = 1800.0f;
 static const float DEATH_STAR_DROP = 150.0f;
 static const int DEATH_STAR_SCRAP = 200;
 
@@ -66,6 +67,7 @@ static const int ASTEROID_FIELD_ROLL_CHANCE = 15;
 
 static int currentWave = 1;
 static float waveElapsed = 0.0f;
+static float waveAnnouncement = 0.0f;
 static float currentWaveDuration = WAVE_DURATION;
 static bool asteroidFieldActive = false;
 static const float SPAWN_RATE_MULTIPLIER = 2.0f;
@@ -123,71 +125,29 @@ static int GetGruntPercentForWave(int wave) {
 static void BeginWave(int wave) {
     currentWave = wave;
     waveElapsed = 0.0f;
-    asteroidFieldActive = false;
-    currentWaveDuration = WAVE_DURATION;
-
-    if (asteroidsOn && GetRandomValue(0, 99) < ASTEROID_FIELD_ROLL_CHANCE) {
-        asteroidFieldActive = true;
-        currentWaveDuration = ASTEROID_FIELD_WAVE_DURATION;
-        SpawnFloatingText(
-            { gameWidth / 2.0f, gameHeight * 0.22f },
-            "Asteroid Field",
-            (Color){ 180, 200, 255, 255 }
-        );
-    } else {
-        SpawnFloatingText(
-            { gameWidth / 2.0f, gameHeight * 0.22f },
-            TextFormat("Wave %d", wave),
-            (Color){ 255, 210, 80, 255 }
-        );
-    }
-
+    waveAnnouncement = 2.6f;
+    const bool bossWave = wave == BOSS_WAVE || wave == DEATH_STAR_WAVE;
+    asteroidFieldActive = !bossWave && asteroidsOn && GetRandomValue(0, 99) < ASTEROID_FIELD_ROLL_CHANCE;
+    currentWaveDuration = asteroidFieldActive ? ASTEROID_FIELD_WAVE_DURATION : WAVE_DURATION;
     PlaySfx(SfxId::WAVE_ANNOUNCE);
     lastAnnouncedWave = wave;
 
     if (wave == BOSS_WAVE) {
-        ShipAllegiance playerAllegiance = Ship::GetAllegianceForType(player.starshipType);
-        bool playerIsRebellion = playerAllegiance == ShipAllegiance::REBELLION;
-
-        if (!playerIsRebellion && !falconSpawnedThisGame) {
-            bossSpawnQueued = true;
-            SpawnFloatingText(
-                { gameWidth / 2.0f, gameHeight * 0.14f },
-                TextFormat("BOSS INCOMING — %s", FalconShip.name.c_str()),
-                (Color){ 255, 90, 60, 255 }
-            );
-        } else if (playerIsRebellion && !slasherSpawnedThisGame) {
-            bossSpawnQueued = true;
-            SpawnFloatingText(
-                { gameWidth / 2.0f, gameHeight * 0.14f },
-                TextFormat("BOSS INCOMING — %s", ShlasherShip.name.c_str()),
-                (Color){ 255, 70, 110, 255 }
-            );
-        }
+        const bool rebellion = Ship::GetAllegianceForType(player.starshipType) == ShipAllegiance::REBELLION;
+        bossSpawnQueued = rebellion ? !slasherSpawnedThisGame : !falconSpawnedThisGame;
     }
-
-    if (wave == DEATH_STAR_WAVE && !deathStarSpawnedThisGame) {
-        deathStarSpawnQueued = true;
-        SpawnFloatingText(
-            { gameWidth / 2.0f, gameHeight * 0.14f },
-            TextFormat("FINAL BOSS — %s", DeathStarShip.name.c_str()),
-            (Color){ 180, 220, 255, 255 }
-        );
-    }
+    if (wave == DEATH_STAR_WAVE && !deathStarSpawnedThisGame) deathStarSpawnQueued = true;
 }
 
 static void UpdateWaves(float deltaTime) {
     if (asteroidsMode || !enemiesOn) return;
-
     if (lastAnnouncedWave == 0) {
         BeginWave(1);
         return;
     }
-
-    waveElapsed += deltaTime;
-    if (waveElapsed >= currentWaveDuration) {
-        BeginWave(currentWave + 1);
-    }
+    waveAnnouncement = fmaxf(0.0f, waveAnnouncement - deltaTime);
+    waveElapsed = fminf(currentWaveDuration, waveElapsed + deltaTime);
+    if (waveElapsed >= currentWaveDuration && !IsBossEncounter()) BeginWave(currentWave + 1);
 }
 
 struct SpawnChoice {
@@ -212,6 +172,23 @@ struct PendingEnemySpawn {
 };
 
 static PendingEnemySpawn pendingSpawn = { false };
+
+static bool IsBossTier(EnemyTier tier) {
+    return tier == EnemyTier::FALCON || tier == EnemyTier::DEATH_STAR;
+}
+
+bool IsBossEncounter() {
+    if (bossSpawnQueued || deathStarSpawnQueued || (pendingSpawn.active && pendingSpawn.isBossSpawn)) return true;
+    for (const Enemy& enemy : enemies) if (enemy.active && IsBossTier(enemy.tier)) return true;
+    return false;
+}
+
+float GetWaveTimeRemaining() { return fmaxf(0.0f, currentWaveDuration - waveElapsed); }
+float GetWaveProgress() { return fminf(1.0f, waveElapsed / currentWaveDuration); }
+
+static float EscortSpawnY(float y) {
+    return (y < gameHeight / 2.0f) ? y + gameHeight * 0.40f : y - gameHeight * 0.40f;
+}
 
 static SpawnChoice GetBossSpawnChoice() {
     ShipAllegiance playerAllegiance = Ship::GetAllegianceForType(player.starshipType);
@@ -275,6 +252,7 @@ static int GetActiveEnemyCap() {
     if (waveBonus > 4) waveBonus = 4;
 
     int cap = baseCap + waveBonus + GetDifficultyEnemyCapBonus();
+    if (IsBossEncounter()) return (currentWave == DEATH_STAR_WAVE ? 20 : 16) + GetDifficultyEnemyCapBonus();
     return cap < LATE_GAME_ENEMY_CAP ? cap : LATE_GAME_ENEMY_CAP;
 }
 
@@ -285,7 +263,8 @@ static float GetSpawnInterval() {
 
     int wave = GetEnemyWave();
     interval -= (wave - 1) * WAVE_SPAWN_INTERVAL_REDUCTION;
-    return interval < MIN_SPAWN_INTERVAL ? MIN_SPAWN_INTERVAL : interval;
+    interval = fmaxf(MIN_SPAWN_INTERVAL, interval);
+    return IsBossEncounter() ? fmaxf(0.30f, interval * 0.25f) : interval;
 }
 
 static EnemyPlaystyle PickPlaystyle(EnemyTier tier) {
@@ -365,7 +344,8 @@ static void BeginPendingSpawn(bool isBoss) {
     float angleBase = spawnLeft ? 0.0f : 180.0f;
 
     SpawnChoice choice = isBoss ? GetBossSpawnChoice() : PickOpposingShip();
-    float warningDuration = isBoss ? BOSS_SPAWN_WARNING_DURATION : SPAWN_WARNING_DURATION;
+    float warningDuration = isBoss ? BOSS_SPAWN_WARNING_DURATION
+        : (IsBossEncounter() ? 0.85f : SPAWN_WARNING_DURATION);
     float spawnY = isBoss
         ? gameHeight * 0.5f
         : (float)GetRandomValue(80, gameHeight - 80);
@@ -430,6 +410,13 @@ static void CompletePendingSpawn() {
         pendingSpawn.direction,
         pendingSpawn.breakDirection
     );
+    if (!pendingSpawn.isBossSpawn && IsBossEncounter() && CountActiveEnemies() < GetActiveEnemyCap()) {
+        SpawnChoice escort = PickOpposingShip();
+        const bool left = !pendingSpawn.spawnLeft;
+        SpawnEnemyAt(escort, PickPlaystyle(escort.tier),
+            {left ? -40.0f : gameWidth + 40.0f, EscortSpawnY(pendingSpawn.spawnY)},
+            (left ? 0.0f : 180.0f) + GetRandomValue(-20, 20), left ? -1.0f : 1.0f);
+    }
     pendingSpawn.active = false;
 }
 
@@ -491,6 +478,7 @@ void InitEnemies() {
     bossSpawnQueued = false;
     deathStarSpawnQueued = false;
     lastAnnouncedWave = 0;
+    waveAnnouncement = 0.0f;
     currentWave = 1;
     waveElapsed = 0.0f;
     currentWaveDuration = WAVE_DURATION;
@@ -524,7 +512,8 @@ static void EnemySpawnTimer(float deltaTime) {
 
     UpdateWaves(deltaTime);
 
-    if (pendingSpawn.active) return;
+    // A queued encounter takes priority over regular warnings.
+    if (pendingSpawn.active && !(bossSpawnQueued || deathStarSpawnQueued)) return;
 
     if (bossSpawnQueued) {
         BeginBossPendingSpawn();
@@ -1309,10 +1298,17 @@ static void DrawSpawnWarning() {
         DrawSpawnPortal(edgeX, pendingSpawn.spawnY, pendingSpawn.spawnLeft, progress, pulse);
     }
 
-    if (!pendingSpawn.isBossSpawn) return;
+    if (!pendingSpawn.isBossSpawn && IsBossEncounter() && CountActiveEnemies() + 1 < GetActiveEnemyCap()) {
+        const bool left = !pendingSpawn.spawnLeft;
+        DrawSpawnPortal(left ? 0.0f : float(gameWidth), EscortSpawnY(pendingSpawn.spawnY), left, progress, pulse);
+    }
+}
 
+static void DrawBossIncoming() {
+    if (!pendingSpawn.active || !pendingSpawn.isBossSpawn) return;
+    const float progress = 1.0f - pendingSpawn.timer / pendingSpawn.warningDuration;
     const char* bossLabel = pendingSpawn.choice.ship->name.c_str();
-    const char* subtitle = pendingSpawn.spawnAtTopCenter ? "FINAL BOSS INCOMING" : "BOSS INCOMING";
+    const char* subtitle = pendingSpawn.spawnAtTopCenter ? "WAVE 20  /  FINAL BOSS INCOMING" : "WAVE 10  /  BOSS INCOMING";
     int titleSize = 30;
     int subtitleSize = 18;
     float bannerAlpha = 0.55f + progress * 0.45f;
@@ -1323,13 +1319,13 @@ static void DrawSpawnWarning() {
             : (Color){ 255, 80, 120, 255 });
     Color subtitleColor = (Color){ 255, 220, 120, 255 };
 
-    int titleWidth = MeasureText(bossLabel, titleSize);
-    int subtitleWidth = MeasureText(subtitle, subtitleSize);
+    int titleWidth = ArcadeWidth(bossLabel, titleSize);
+    int subtitleWidth = ArcadeWidth(subtitle, subtitleSize);
     int bannerWidth = titleWidth > subtitleWidth ? titleWidth : subtitleWidth;
     bannerWidth += 48;
     int bannerHeight = 72;
     int bannerX = gameWidth / 2 - bannerWidth / 2;
-    int bannerY = (int)(gameHeight * 0.1f);
+    int bannerY = 16;
 
     DrawRectangleRounded(
         { (float)bannerX, (float)bannerY, (float)bannerWidth, (float)bannerHeight },
@@ -1340,20 +1336,48 @@ static void DrawSpawnWarning() {
         0.2f, 6, Fade(titleColor, bannerAlpha)
     );
 
-    DrawText(
+    DrawArcadeText(
         subtitle,
         gameWidth / 2 - subtitleWidth / 2,
         bannerY + 10,
         subtitleSize,
         Fade(subtitleColor, bannerAlpha)
     );
-    DrawText(
+    DrawArcadeText(
         bossLabel,
         gameWidth / 2 - titleWidth / 2,
         bannerY + 34,
         titleSize,
         Fade(titleColor, bannerAlpha)
     );
+}
+
+void DrawRiftEncounterHud(bool showAnnouncement) {
+    if (pendingSpawn.active && pendingSpawn.isBossSpawn) {
+        if (showAnnouncement) DrawBossIncoming();
+        return;
+    }
+    for (const Enemy& boss : enemies) {
+        if (!boss.active || !IsBossTier(boss.tier)) continue;
+        const int w = 450;
+        const int x = (gameWidth - w) / 2;
+        const float hp = fmaxf(0.0f, fminf(1.0f, boss.health / boss.maxHealth));
+        const Color accent = boss.tier == EnemyTier::DEATH_STAR ? Color{255, 91, 119, 255} : Color{255, 165, 88, 255};
+        DrawRectangleRounded({float(x), 12, float(w), 60}, 0.18f, 6, {15, 20, 35, 240});
+        DrawArcadeText(boss.ship.name.c_str(), x + 14, 20, 22, RAYWHITE);
+        const char* value = TextFormat("%d / %d HP", int(ceilf(boss.health)), int(boss.maxHealth));
+        DrawArcadeText(value, x + w - 14 - ArcadeWidth(value, 17), 24, 17, accent);
+        DrawRectangle(x + 14, 50, w - 28, 10, {49, 54, 73, 255});
+        DrawRectangle(x + 14, 50, int((w - 28) * hp), 10, accent);
+        return;
+    }
+    if (!showAnnouncement || waveAnnouncement <= 0.0f) return;
+    const char* title = TextFormat("WAVE %d", currentWave);
+    const char* subtitle = asteroidFieldActive ? "ASTEROID FIELD" : "RIFT FIGHT";
+    const float alpha = fminf(1.0f, waveAnnouncement / 0.55f);
+    DrawRectangleRounded({gameWidth / 2.0f - 135, 16, 270, 68}, 0.20f, 6, Fade({19, 26, 43, 245}, alpha));
+    DrawArcadeText(title, (gameWidth - ArcadeWidth(title, 30)) / 2, 22, 30, Fade(GOLD, alpha));
+    DrawArcadeText(subtitle, (gameWidth - ArcadeWidth(subtitle, 15)) / 2, 56, 15, Fade(RAYWHITE, alpha));
 }
 
 static void DrawFiringRunIndicator(const Enemy& enemy) {
@@ -1465,21 +1489,12 @@ void EnemyDrawAll() {
 
         DrawTexturePro(texture, sourceRec, destRec, origin, enemy.direction, tint);
 
-        if (enemy.maxHealth > GRUNT_HEALTH + 0.5f) {
-            float barWidth = enemy.tier == EnemyTier::DEATH_STAR ? 96.0f
-                : (enemy.tier == EnemyTier::FALCON ? 48.0f : 36.0f);
-            float barHeight = enemy.tier == EnemyTier::DEATH_STAR ? 7.0f
-                : (enemy.tier == EnemyTier::FALCON ? 5.0f : 4.0f);
-            float healthRatio = enemy.health / enemy.maxHealth;
-            float barX = enemy.position.x - barWidth / 2.0f;
-            float barY = enemy.position.y - origin.y - (enemy.tier == EnemyTier::DEATH_STAR ? 18.0f : 12.0f);
-            DrawRectangle((int)barX, (int)barY, (int)barWidth, (int)barHeight, (Color){ 30, 30, 30, 180 });
-            Color barColor = enemy.tier == EnemyTier::DEATH_STAR
-                ? (Color){ 120, 200, 255, 255 }
-                : (enemy.tier == EnemyTier::FALCON
-                    ? (Color){ 255, 90, 50, 255 }
-                    : (healthRatio > 0.5f ? MAROON : (Color){ 200, 60, 40, 255 }));
-            DrawRectangle((int)barX, (int)barY, (int)(barWidth * healthRatio), (int)barHeight, barColor);
+        if (!IsBossTier(enemy.tier) && enemy.maxHealth > GRUNT_HEALTH + 0.5f) {
+            const float healthRatio = fmaxf(0.0f, fminf(1.0f, enemy.health / enemy.maxHealth));
+            const int x = int(enemy.position.x) - 18;
+            const int y = int(enemy.position.y - origin.y) - 12;
+            DrawRectangle(x, y, 36, 4, {30, 30, 30, 180});
+            DrawRectangle(x, y, int(36 * healthRatio), 4, healthRatio > 0.5f ? MAROON : Color{200, 60, 40, 255});
         }
     }
 

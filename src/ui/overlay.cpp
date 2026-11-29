@@ -7,6 +7,7 @@
 #include "player.hpp"
 #include "enemies.hpp"
 #include "asteroids.hpp"
+#include "runModifiers.hpp"
 #include <cstdio>
 
 HealthBar::HealthBar(Vector2 pos, OverlaySize overlaySize)
@@ -279,62 +280,22 @@ WaveDisplay::WaveDisplay(Vector2 pos, OverlaySize overlaySize)
 
 void WaveDisplay::Draw(int wave) const
 {
-    Color backboxColor = { 35, 35, 35, 150 };
-    const int mainFontSize = 20;
-    const int milestoneFontSize = 14;
-    const float milestoneRowHeight = 18.0f;
-
-    if (IsAsteroidFieldWave()) {
-        const char* label = "Asteroid Field";
-        Color labelColor = { 180, 200, 255, 255 };
-        float boxWidth = 170.0f;
-        float boxHeight = height + milestoneRowHeight;
-
-        DrawRectangle(position.x, position.y, boxWidth, boxHeight, backboxColor);
-        DrawArcadeText(label, position.x + 10, position.y + 5, mainFontSize, labelColor);
-
-        const char* milestone = TextFormat("Boss %d · Finale %d", RIFT_BOSS_WAVE, RIFT_FINALE_WAVE);
-        int milestoneWidth = ArcadeWidth(milestone, milestoneFontSize);
-        int milestoneX = position.x + 10;
-        int milestoneY = position.y + (int)height - 2;
-        DrawArcadeText(milestone, milestoneX, milestoneY, milestoneFontSize, (Color){ 120, 125, 140, 220 });
-        return;
+    const int x = int(position.x);
+    const int y = int(position.y);
+    const Color accent = IsAsteroidFieldWave() ? Color{164, 203, 255, 255} : GOLD;
+    DrawRectangleRounded({float(x), float(y), 214, 72}, 0.15f, 5, {19, 25, 40, 225});
+    const char* label = IsAsteroidFieldWave() ? TextFormat("WAVE %d / FIELD", wave) : TextFormat("WAVE %d", wave);
+    DrawArcadeText(label, x + 10, y + 6, 19, accent);
+    if (IsBossEncounter()) {
+        DrawArcadeText(wave == RIFT_FINALE_WAVE ? "Defeat the Death Star" : "Defeat the boss", x + 10, y + 31, 15, RAYWHITE);
+    } else {
+        const int next = wave + 1;
+        const char* nextType = next == RIFT_BOSS_WAVE ? "Boss" : next == RIFT_FINALE_WAVE ? "Finale" : "Wave";
+        const char* timer = TextFormat("%s %d in %ds", nextType, next, int(ceilf(GetWaveTimeRemaining())));
+        DrawArcadeText(timer, x + 10, y + 31, 15, RAYWHITE);
     }
-
-    const char* label = TextFormat("Wave %d", wave);
-    Color labelColor = { 255, 210, 80, 255 };
-
-    bool showMilestones = wave < RIFT_FINALE_WAVE;
-    float boxHeight = showMilestones ? height + milestoneRowHeight : height;
-    float boxWidth = showMilestones ? 210.0f : width;
-
-    DrawRectangle(position.x, position.y, boxWidth, boxHeight, backboxColor);
-    DrawArcadeText(label, position.x + 10, position.y + 5, mainFontSize, labelColor);
-
-    if (!showMilestones) return;
-
-    const int markerX = position.x + 10;
-    const int markerY = position.y + (int)height - 2;
-    const int markerGap = 8;
-    const char* bossMarker = TextFormat("Boss %d", RIFT_BOSS_WAVE);
-    const char* finaleMarker = TextFormat("Finale %d", RIFT_FINALE_WAVE);
-    int bossWidth = ArcadeWidth(bossMarker, milestoneFontSize);
-    int sepWidth = ArcadeWidth(" · ", milestoneFontSize);
-
-    bool bossReached = wave >= RIFT_BOSS_WAVE;
-    bool finaleNext = wave >= RIFT_BOSS_WAVE;
-    float pulse = 0.65f + 0.35f * sinf((float)GetTime() * 4.0f);
-
-    Color bossColor = bossReached
-        ? (Color){ 100, 180, 120, 200 }
-        : (Color){ (unsigned char)(255 * pulse), (unsigned char)(150 * pulse), (unsigned char)(90 * pulse), 255 };
-    Color finaleColor = finaleNext
-        ? (Color){ (unsigned char)(180 * pulse), (unsigned char)(220 * pulse), 255, 255 }
-        : (Color){ 120, 125, 140, 220 };
-
-    DrawArcadeText(bossMarker, markerX, markerY, milestoneFontSize, bossColor);
-    DrawArcadeText(" · ", markerX + bossWidth, markerY, milestoneFontSize, (Color){ 90, 90, 100, 180 });
-    DrawArcadeText(finaleMarker, markerX + bossWidth + sepWidth, markerY, milestoneFontSize, finaleColor);
+    DrawRectangle(x + 10, y + 56, 194, 6, {54, 61, 81, 255});
+    DrawRectangle(x + 10, y + 56, int(194 * GetWaveProgress()), 6, accent);
 }
 
 ScrapDisplay::ScrapDisplay(Vector2 pos, OverlaySize overlaySize)
@@ -435,20 +396,31 @@ void DirectionPointer::Draw(float direction) const {
 }
 
 // You can move this health bar outside to be used across frames
-static HealthBar healthBar({10, 10}, OverlaySize::MEDIUM);
-static BoostBar boostBar({10, 40}, OverlaySize::MEDIUM);
 static DirectionPointer directionPointer({50, 50}, OverlaySize::MEDIUM, RED);
 static ScoreDisplay scoreDisplay({10, 10}, OverlaySize::MEDIUM);
 static KillsDisplay killsDisplay({10, 10}, OverlaySize::MEDIUM);
 static WaveDisplay waveDisplay({10, 50}, OverlaySize::MEDIUM);
-static TimeDisplay timeDisplay({10, 108}, OverlaySize::MEDIUM);
+static TimeDisplay timeDisplay({10, 128}, OverlaySize::MEDIUM);
 static ScrapDisplay scrapDisplay({0, 10}, OverlaySize::MEDIUM);
 
 
 void DrawGameOverlay(const Player& player, float life, float boost, bool isStalled, int score, int scrap, float time)
 {
-    healthBar.Draw(life);
-    boostBar.Draw(boost, isStalled);
+    const int x = gameWidth - 240;
+    const int y = gameHeight - 110;
+    DrawRectangleRounded({float(x), float(y), 228, 98}, 0.16f, 5, {19, 25, 40, 230});
+    auto meter = [x](int row, const char* label, float ratio, Color accent) {
+        ratio = fminf(1.0f, fmaxf(0.0f, ratio));
+        DrawArcadeText(label, x + 12, row, 16, accent);
+        const char* pct = TextFormat("%d%%", int(roundf(ratio * 100)));
+        DrawArcadeText(pct, x + 216 - ArcadeWidth(pct, 16), row, 16, RAYWHITE);
+        DrawRectangle(x + 12, row + 22, 204, 9, {53, 60, 80, 255});
+        DrawRectangle(x + 12, row + 22, int(204 * ratio), 9, accent);
+    };
+    const char* boostLabel = IsBoostDisabled() ? "BOOST DISABLED" : isStalled ? "BOOST STALLED"
+        : player.isBoosting ? "BOOSTING" : "BOOST";
+    meter(y + 9, boostLabel, boost, isStalled || boost < 0.25f ? Color{255, 167, 75, 255} : Color{100, 231, 255, 255});
+    meter(y + 54, "HULL", life, {255, 108, 126, 255});
 
     if (asteroidsMode) {
         scoreDisplay.DrawWithGoals(score, time, GetAsteroidsCleared());
@@ -457,6 +429,7 @@ void DrawGameOverlay(const Player& player, float life, float boost, bool isStall
     } else if (enemiesOn) {
         killsDisplay.Draw(score);
         waveDisplay.Draw(GetEnemyWave());
+        DrawRiftEncounterHud(!game.cardDraftOpen && !game.pauseMenuOpen && !game.gameOver);
         scrapDisplay.Draw(scrap);
         timeDisplay.Draw(time);
         if (game.endlessMode) {
@@ -473,7 +446,7 @@ void DrawGameOverlay(const Player& player, float life, float boost, bool isStall
         const int fontSize = 24;
         const int textWidth = ArcadeWidth(warning, fontSize);
         const int x = gameWidth / 2 - textWidth / 2;
-        const int y = 36;
+        const int y = 94;
 
         float pulse = 0.75f + 0.25f * sinf((float)GetTime() * 5.0f);
         Color warnColor = {

@@ -2,7 +2,7 @@
 #include <raymath.h>
 #include <cmath>
 
-#define MAX_EXHAUST_PARTICLES 640
+#define MAX_EXHAUST_PARTICLES 2048
 
 struct ExhaustParticle {
     bool active;
@@ -16,6 +16,7 @@ struct ExhaustParticle {
 };
 
 static ExhaustParticle particles[MAX_EXHAUST_PARTICLES];
+static int nextParticle = 0;
 
 static Vector2 DirFromAngle(float degrees) {
     float rad = (degrees - 90.0f) * DEG2RAD;
@@ -24,7 +25,9 @@ static Vector2 DirFromAngle(float degrees) {
 
 static ExhaustParticle* AcquireParticle() {
     for (int i = 0; i < MAX_EXHAUST_PARTICLES; i++) {
-        if (!particles[i].active) return &particles[i];
+        const int index = nextParticle;
+        nextParticle = (nextParticle + 1) % MAX_EXHAUST_PARTICLES;
+        if (!particles[index].active) return &particles[index];
     }
     return nullptr;
 }
@@ -99,6 +102,7 @@ static void EmitFromPoint(Vector2 origin, Vector2 exhaustDir, Vector2 lateral,
 }
 
 void InitEngineExhaust() {
+    nextParticle = 0;
     for (int i = 0; i < MAX_EXHAUST_PARTICLES; i++) {
         particles[i] = { false };
     }
@@ -117,7 +121,7 @@ void EmitEngineExhaust(const EngineExhaustParams& params) {
     }
 
     Vector2 mainOrigin = Vector2Add(params.position, Vector2Scale(rear, 6.0f * params.scale));
-    EmitFromPoint(mainOrigin, rear, right, params, mainCount, params.boostFactor);
+    EmitFromPoint(mainOrigin, rear, right, params, mainCount * params.particleMultiplier, params.boostFactor);
 
     float turnNorm = fmaxf(-1.0f, fminf(1.0f, params.turnRate / 220.0f));
     if (fabsf(turnNorm) > 0.07f) {

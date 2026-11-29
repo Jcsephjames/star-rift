@@ -119,7 +119,8 @@ void Player::Update(float deltaTime)
         .turnRate = rotationRate,
         .neonColors = IsMetaEnabled(META_NEON_TRAIL) && !IsMetaEnabled(META_ION_TRAIL),
         .ionColors = IsMetaEnabled(META_ION_TRAIL),
-        .time = (float)GetTime()
+        .time = (float)GetTime(),
+        .particleMultiplier = isBoosting ? 3 : 1
     };
     EmitEngineExhaust(exhaust);
 

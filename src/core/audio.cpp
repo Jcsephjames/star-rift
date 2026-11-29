@@ -34,6 +34,9 @@ static const char* SFX_PATHS[(int)SfxId::COUNT] = {
     "assets/audio/game_over.wav",
     "assets/audio/menu_navigate.wav",
     "assets/audio/menu_confirm.wav",
+    "assets/audio/boost_full.wav",
+    "assets/audio/boost_mid.wav",
+    "assets/audio/boost_low.wav",
 };
 
 static const char* MUSIC_PATHS[(int)MusicId::COUNT] = {
@@ -229,6 +232,17 @@ static Wave GenGameAmbientWave() {
         });
 }
 
+static Wave GenBoostWave(float duration) {
+    return MakeProceduralWave(int(SAMPLE_RATE * duration), duration, [](float t, float length) {
+        const float phase = 2.0f * PI * (145.0f * t + 210.0f * t * t);
+        const float envelope = fminf(1.0f, t / 0.015f) * fminf(1.0f, (length - t) / 0.045f);
+        return envelope * (0.53f * sinf(phase) + 0.27f * sinf(phase * 1.96f) + 0.15f * sinf(phase * 4.12f));
+    });
+}
+static Wave GenBoostFull() { return GenBoostWave(0.38f); }
+static Wave GenBoostMid() { return GenBoostWave(0.24f); }
+static Wave GenBoostLow() { return GenBoostWave(0.11f); }
+
 static Wave (*PROCEDURAL_GENERATORS[(int)SfxId::COUNT])() = {
     GenLaserFireWave,
     GenEnemyLaserFireWave,
@@ -246,6 +260,7 @@ static Wave (*PROCEDURAL_GENERATORS[(int)SfxId::COUNT])() = {
     GenGameOverWave,
     GenMenuNavigateWave,
     GenMenuConfirmWave,
+    GenBoostFull, GenBoostMid, GenBoostLow,
 };
 
 static void LoadSfx(SfxId id) {
@@ -394,6 +409,20 @@ void PlaySfx(SfxId id) {
     }
 
     PlaySfxInternal(id, pitch, cooldown);
+}
+
+void UpdateBoostAudio(bool boosting, float reserve, float deltaTime) {
+    static float cooldown = 0.0f;
+    if (!boosting || audioMuted || GetEffectiveSfxVolume() <= 0.0f) {
+        cooldown = 0.0f;
+        return;
+    }
+    cooldown -= deltaTime;
+    if (cooldown > 0.0f) return;
+    const SfxId cue = reserve > 0.55f ? SfxId::BOOST_FULL
+        : reserve > 0.25f ? SfxId::BOOST_MID : SfxId::BOOST_LOW;
+    PlaySfxInternal(cue, 1.0f, 0.0f);
+    cooldown = 0.47f;
 }
 
 void PlayMusic(MusicId id) {

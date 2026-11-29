@@ -5,7 +5,7 @@
 #include <raylib.h>
 #include "ship.hpp"
 
-#define MAX_ENEMIES 16
+#define MAX_ENEMIES 24
 
 constexpr int RIFT_BOSS_WAVE = 10;
 constexpr int RIFT_FINALE_WAVE = 20;
@@ -61,6 +61,10 @@ void EnemyUpdateLoop(float deltaTime);
 void EnemyDrawAll();
 int CountActiveEnemies();
 int GetEnemyWave();
+float GetWaveTimeRemaining();
+float GetWaveProgress();
+bool IsBossEncounter();
+void DrawRiftEncounterHud(bool showAnnouncement);
 bool IsAsteroidFieldWave();
 void ContinueEndlessRift();
 
