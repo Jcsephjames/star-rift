@@ -4,6 +4,8 @@
 
 #include "raylib.h"
 #include "globals.hpp"
+#include "arcadeInput.hpp"
+#include "arcadeText.hpp"
 
 inline void DrawStatCard(Rectangle rect, const char* label, int value, Color cardColor) {
     DrawRectangleRounded(rect, 0.25f, 6, cardColor);
@@ -35,7 +37,7 @@ inline void DrawControlsOverlay(const char* dismissText = "Press C to close") {
     DrawRectangle(0, 0, gameWidth, gameHeight, (Color){ 0, 0, 0, 180 });
 
     const int panelWidth = 620;
-    const int panelHeight = 510;
+    const int panelHeight = 560;
     const float panelX = (gameWidth - panelWidth) / 2.0f;
     const float panelY = (gameHeight - panelHeight) / 2.0f;
     const Rectangle panel = { panelX, panelY, (float)panelWidth, (float)panelHeight };
@@ -46,7 +48,7 @@ inline void DrawControlsOverlay(const char* dismissText = "Press C to close") {
     const int fontSize = 16;
     const int lineHeight = 22;
     const int sectionGap = 12;
-    const int keysColumnWidth = 190;
+    const int keysColumnWidth = 225;
     const float contentLeft = panelX + paddingX;
     const float keysX = contentLeft;
     const float actionX = contentLeft + keysColumnWidth;
@@ -55,19 +57,20 @@ inline void DrawControlsOverlay(const char* dismissText = "Press C to close") {
     DrawRectangleRounded(panel, 0.05f, 8, (Color){ 25, 25, 35, 240 });
     DrawRectangleRoundedLines(panel, 0.05f, 8, WHITE);
 
-    const char* title = "CONTROLS";
-    DrawText(title, panelX + panelWidth / 2 - MeasureText(title, titleSize) / 2, panelY + paddingTop, titleSize, WHITE);
+    const bool gamepad = ArcadePad() >= 0;
+    const char* title = gamepad ? "GAMEPAD CONTROLS" : "KEYBOARD CONTROLS";
+    DrawArcadeText(title, panelX + panelWidth / 2 - ArcadeWidth(title, titleSize) / 2, panelY + paddingTop, titleSize, WHITE);
 
     int y = panelY + paddingTop + titleSize + 18;
 
     auto drawSection = [&](const char* heading) {
-        DrawText(heading, contentLeft, y, fontSize, YELLOW);
+        DrawArcadeText(heading, contentLeft, y, fontSize, YELLOW);
         y += lineHeight + 4;
     };
 
     auto drawLine = [&](const char* keys, const char* action) {
-        DrawText(keys, keysX, y, fontSize, LIGHTGRAY);
-        DrawText(action, actionX, y, fontSize, WHITE);
+        DrawArcadeText(keys, keysX, y, fontSize, LIGHTGRAY);
+        DrawArcadeText(action, actionX, y, fontSize, WHITE);
         y += lineHeight;
     };
 
@@ -77,30 +80,48 @@ inline void DrawControlsOverlay(const char* dismissText = "Press C to close") {
         y += sectionGap;
     };
 
-    drawSection("Main Menu");
-    drawLine("W / S", "Navigate options");
-    drawLine("ENTER", "Select option");
-    drawLine("C", "Toggle controls");
+    if (gamepad) {
+        drawSection("Flight");
+        drawLine("Left stick / D-pad", "Slow turn (left / right)");
+        drawLine("Hold A + left stick", "Fast turn");
+        drawLine("Right stick up", "Boost");
+        drawLine("Right stick down", "Brake");
+        drawLine("Y", "Quick turn (supported ships)");
+        drawLine("Start", "Pause / resume");
+        drawSeparator();
+        drawSection("Menus, Drafts & Run Summary");
+        drawLine("D-pad", "Navigate / browse cards");
+        drawLine("A", "Confirm / choose / continue endless");
+        drawLine("B", "Back / return to menu");
+        drawLine("X", "Restart after a run");
+        drawLine("Y", "Show or hide controls on main menu");
+    } else {
+        drawSection("Main Menu");
+        drawLine("W / S", "Navigate options");
+        drawLine("ENTER", "Select option");
+        drawLine("C", "Toggle controls");
 
-    drawSeparator();
-    drawSection("Ship Selection");
-    drawLine("A / D, Arrows", "Browse ships");
-    drawLine("W / S", "Change difficulty");
-    drawLine("ENTER", "Confirm ship");
-    drawLine("BACKSPACE", "Back to menu");
+        drawSeparator();
+        drawSection("Ship Selection");
+        drawLine("A / D, Arrows", "Browse ships");
+        drawLine("W / S", "Change difficulty");
+        drawLine("ENTER", "Confirm ship");
+        drawLine("BACKSPACE", "Back to menu");
 
-    drawSeparator();
-    drawSection("In-Game");
-    drawLine("Q / E", "Heavy rotate");
-    drawLine("A / D", "Light rotate");
-    drawLine("S", "Brake");
-    drawLine("LEFT SHIFT", "Boost");
-    drawLine("SPACE", "Fire lasers");
-    drawLine("P", "Pause");
-    drawLine("BACKSPACE", "Back to menu");
+        drawSeparator();
+        drawSection("In-Game");
+        drawLine("Q / E", "Heavy rotate");
+        drawLine("A / D", "Light rotate");
+        drawLine("S", "Brake");
+        drawLine("LEFT SHIFT", "Boost");
+        drawLine("Automatic", "Fire lasers");
+        drawLine("P", "Pause");
+        drawLine("BACKSPACE", "Back to menu");
+
+    }
 
     const int dismissY = panelY + panelHeight - paddingBottom - fontSize;
-    DrawText(dismissText, panelX + panelWidth / 2 - MeasureText(dismissText, fontSize) / 2, dismissY, fontSize, RED);
+    DrawArcadeText(dismissText, panelX + panelWidth / 2 - ArcadeWidth(dismissText, fontSize) / 2, dismissY, fontSize, RED);
 }
 
 #endif

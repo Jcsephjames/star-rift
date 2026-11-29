@@ -415,7 +415,7 @@ void DrawCardDraft() {
         DrawArcadeText(keyHint, (int)(rect.x + rect.width - 24), (int)(rect.y + rect.height - 28), 16, LIGHTGRAY);
     }
 
-    const char* hint = ArcadePad() >= 0 ? "D-pad: Browse    |    Bottom face button: Choose"
+    const char* hint = ArcadePad() >= 0 ? "D-pad: Browse    |    A: Choose"
         : "Click a card   |   A / D to browse   |   Enter or 1–4 to choose";
     Rectangle firstCard = GetDraftCardRect(0);
     DrawArcadeText(hint, gameWidth / 2 - ArcadeWidth(hint, 16) / 2, (int)(firstCard.y + firstCard.height + 36), 16, WHITE);

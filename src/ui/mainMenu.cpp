@@ -105,11 +105,11 @@ void MainMenu::Draw() {
 
     DrawCreditGoalNudge(gameWidth / 2, 548, 14);
 
-    DrawArcadeText(ArcadePad() >= 0 ? "Top face button: Controls" : "C: Controls", 20, gameHeight - 36, 18, LIGHTGRAY);
+    DrawArcadeText(ArcadePad() >= 0 ? "Y: Controls" : "C: Controls", 20, gameHeight - 36, 18, LIGHTGRAY);
     DrawArcadeText("Press ESC to Exit", gameWidth - ArcadeWidth("Press ESC to Exit", 18) - 20, gameHeight - 36, 18, LIGHTGRAY);
 
     if (showControls) {
-        DrawControlsOverlay();
+        DrawControlsOverlay(ArcadePad() >= 0 ? "Press Y or C to close" : "Press C to close");
     }
 }
 

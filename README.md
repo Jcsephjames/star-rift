@@ -33,7 +33,7 @@ STAR_RIFT_RELEASE=1 make build
 
 ### Gamepad
 
-If raylib recognises your controller, use the left stick (or D-pad Left/Right) to steer, right bumper to boost, left bumper to brake and Start to pause. Firing stays automatic. For ships with a quick turn, use the top face button. Use the D-pad to navigate, the bottom face button to confirm, and the right face button to go back. On the run summary, the left face button restarts. Hangar purchases and settings adjustments still use the keyboard.
+If raylib recognises your controller, use the left stick (or D-pad Left/Right) for slow turns. Hold A while steering with the left stick to turn quickly. Push the right stick up to boost or down to brake. Press Start to pause. Firing stays automatic. For ships with a quick turn, use the top face button. Use the D-pad to navigate, A to confirm, and B to go back. On the run summary, X restarts. Press Y on the main menu to open the gamepad controls. Hangar purchases and settings adjustments still use the keyboard.
 
 ## Project Layout
 

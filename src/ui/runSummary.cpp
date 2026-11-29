@@ -349,8 +349,9 @@ void DrawRunSummary() {
     }
 
     const char* hint = riftVictoryChoice
-        ? "C: Continue endless   |   R: Restart   |   M: Return to menu"
-        : "R: Restart   |   M: Return to menu";
+        ? (ArcadePad() >= 0 ? "A: Continue endless   |   X: Restart   |   B: Return to menu"
+                           : "C: Continue endless   |   R: Restart   |   M: Return to menu")
+        : (ArcadePad() >= 0 ? "X: Restart   |   B: Return to menu" : "R: Restart   |   M: Return to menu");
     int hintY = (int)(panelY + panelHeight) - 32;
     DrawCreditGoalNudge(panelX + panelWidth / 2, hintY - 22, 14);
     Color hintColor = riftVictoryChoice ? (Color){ 255, 210, 80, 255 } : DARKGRAY;

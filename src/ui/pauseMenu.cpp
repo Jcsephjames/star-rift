@@ -71,7 +71,7 @@ void DrawPauseMenu() {
     DrawRectangle(0, 0, gameWidth, gameHeight, (Color){ 0, 0, 0, 180 });
 
     if (showControls) {
-        DrawControlsOverlay("Press P, ENTER, or BACKSPACE to close");
+        DrawControlsOverlay(ArcadePad() >= 0 ? "Press Start, A or B to close" : "Press P, Enter or Backspace to close");
         return;
     }
 
@@ -101,7 +101,8 @@ void DrawPauseMenu() {
                  optionStartY + i * optionSpacing, optionSize, color);
     }
 
-    const char* hint = "W/S to navigate  |  ENTER to select  |  P to resume";
+    const char* hint = ArcadePad() >= 0 ? "D-pad: Navigate  |  A: Select  |  Start / B: Resume"
+        : "W/S to navigate  |  ENTER to select  |  P to resume";
     const int hintSize = 14;
     DrawText(hint, panelX + panelWidth / 2 - MeasureText(hint, hintSize) / 2,
              panelY + panelHeight - 36, hintSize, GRAY);
