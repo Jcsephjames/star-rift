@@ -1,4 +1,5 @@
 #include <raylib.h>
+#include <algorithm>
 #include <cstring>
 #include "globals.hpp"
 #include "mainMenu.hpp"
@@ -31,7 +32,16 @@ int main(int argc, char* argv[]) {
     }
 
     // Initialization
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(screenWidth, screenHeight, "Star Rift");
+    SetWindowMinSize(500, 400);
+    ToggleBorderlessWindowed();
+    RenderTexture2D canvas = LoadRenderTexture(screenWidth, screenHeight);
+    if (canvas.id == 0) {
+        CloseWindow();
+        return 1;
+    }
+    SetTextureFilter(canvas.texture, TEXTURE_FILTER_POINT);
     SetTargetFPS(60);
     InitAudio();
 
@@ -55,6 +65,14 @@ int main(int argc, char* argv[]) {
 
     // Main Game Loop
     while (!WindowShouldClose()) {
+        if (IsKeyPressed(KEY_F11)) ToggleBorderlessWindowed();
+        const int width = std::max(1, GetScreenWidth());
+        const int height = std::max(1, GetScreenHeight());
+        const float scale = std::min(float(width) / screenWidth, float(height) / screenHeight);
+        const int left = int((width - screenWidth * scale) / 2);
+        const int top = int((height - screenHeight * scale) / 2);
+        SetMouseOffset(-left, -top);
+        SetMouseScale(1.0f / scale, 1.0f / scale);
         UpdateAudio();
         Color spaceBlack = (Color){ 15, 15, 20, 255 };
         Color blueTingedBlack = (Color){ 10, 10, 30, 255 };
@@ -62,6 +80,8 @@ int main(int argc, char* argv[]) {
         Color warmDark = (Color){ 18, 12, 10, 255 };
 
         BeginDrawing();
+        ClearBackground(BLACK);
+        BeginTextureMode(canvas);
         ClearBackground(spaceBlack);
 
         switch (currentScreen) {
@@ -181,11 +201,17 @@ int main(int argc, char* argv[]) {
                 break;
         }
 
+        EndTextureMode();
+        DrawTexturePro(canvas.texture,
+            {0.0f, 0.0f, float(screenWidth), -float(screenHeight)},
+            {float(left), float(top), screenWidth * scale, screenHeight * scale},
+            {0.0f, 0.0f}, 0.0f, WHITE);
         EndDrawing();
     }
     SaveGameData();
     CloseAudio();
     UnloadAllTextures();
+    UnloadRenderTexture(canvas);
     CloseWindow();
     return 0;
 }

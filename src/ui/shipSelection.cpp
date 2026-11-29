@@ -43,7 +43,7 @@ void ShipSelection::SetInitialShip(int index) {
     }
     shipSelection = index;
     targetShipIndex = index;
-    shipSlideOffset = -(float)index * (float)GetScreenWidth();
+    shipSlideOffset = -(float)index * (float)screenWidth;
     difficultySelection = 0;
     runDifficulty = RiftDifficulty::RIFT;
 }
@@ -89,7 +89,7 @@ void ShipSelection::Update() {
     }
 
     // Smooth slide
-    float desiredOffset = -targetShipIndex * GetScreenWidth();
+    float desiredOffset = -targetShipIndex * screenWidth;
     shipSlideOffset += (desiredOffset - shipSlideOffset) * GetFrameTime() * slideSpeed;
 
     // Snap when close to desired offset
@@ -127,7 +127,7 @@ void ShipSelection::Draw() const {
     int cardHeight = 70;
     int cardSpacing = 20;
     int totalWidth = cardCount * cardWidth + (cardCount - 1) * cardSpacing;
-    int startX = GetScreenWidth()/2 - totalWidth/2;
+    int startX = screenWidth/2 - totalWidth/2;
     int cardsY = 150;
 
     DrawStatCard({ (float)startX, (float)cardsY, (float)cardWidth, (float)cardHeight }, "Shot Power", selected->shotPower, DARKGRAY);
@@ -139,21 +139,21 @@ void ShipSelection::Draw() const {
     const char* diffLabel = GetDifficultyTag(difficulty)[0] == '\0'
         ? TextFormat("Difficulty: %s", GetDifficultyName(difficulty))
         : TextFormat("Difficulty: %s  (%s%s)", GetDifficultyName(difficulty), "Rift", GetDifficultyTag(difficulty));
-    int diffY = GetScreenHeight() - 115;
+    int diffY = screenHeight - 115;
     DrawText(diffLabel,
-             GetScreenWidth() / 2 - MeasureText(diffLabel, 20) / 2,
+             screenWidth / 2 - MeasureText(diffLabel, 20) / 2,
              diffY, 20, LIGHTGRAY);
     DrawText("W / S — change difficulty",
-             GetScreenWidth() / 2 - MeasureText("W / S — change difficulty", 14) / 2,
+             screenWidth / 2 - MeasureText("W / S — change difficulty", 14) / 2,
              diffY + 24, 14, DARKGRAY);
 
     for (int i = 0; i < MAX_SHIPS; i++) {
         if (!ships[i]) continue;
 
-        float x = i * GetScreenWidth() + shipSlideOffset;
+        float x = i * screenWidth + shipSlideOffset;
 
-        int shipX = x + GetScreenWidth() / 2 - ships[i]->image.width / 2;
-        int shipY = GetScreenHeight() / 2 - ships[i]->image.height / 2;
+        int shipX = x + screenWidth / 2 - ships[i]->image.width / 2;
+        int shipY = screenHeight / 2 - ships[i]->image.height / 2;
         bool unlocked = IsShipUnlocked(i);
         Color tint = unlocked ? WHITE : (Color){ 80, 80, 80, 180 };
         DrawTexture(ships[i]->image, shipX, shipY, tint);
@@ -174,29 +174,29 @@ void ShipSelection::Draw() const {
     if (!IsCurrentShipUnlocked()) {
         const char* lockMsg = TextFormat("LOCKED — %s", GetUnlockRequirementText(shipSelection));
         DrawText(lockMsg,
-                 GetScreenWidth() / 2 - MeasureText(lockMsg, 20) / 2,
-                 GetScreenHeight() - 80, 20, RED);
+                 screenWidth / 2 - MeasureText(lockMsg, 20) / 2,
+                 screenHeight - 80, 20, RED);
         DrawText("Purchase ships with credits in Collections",
-                 GetScreenWidth() / 2 - MeasureText("Purchase ships with credits in Collections", 16) / 2,
-                 GetScreenHeight() - 55, 16, ORANGE);
+                 screenWidth / 2 - MeasureText("Purchase ships with credits in Collections", 16) / 2,
+                 screenHeight - 55, 16, ORANGE);
     } else {
         DrawText("ENTER — launch",
-                 GetScreenWidth() / 2 - MeasureText("ENTER — launch", 16) / 2,
-                 GetScreenHeight() - 55, 16, GREEN);
+                 screenWidth / 2 - MeasureText("ENTER — launch", 16) / 2,
+                 screenHeight - 55, 16, GREEN);
     }
     // direction arrows
         // LEFT ARROW
         DrawTriangle(
-            (Vector2){ 40.0f, (float)GetScreenHeight() / 2 },
-            (Vector2){ 80.0f, (float)GetScreenHeight() / 2 + 40.0f },
-            (Vector2){ 80.0f, (float)GetScreenHeight() / 2 - 40.0f },
+            (Vector2){ 40.0f, (float)screenHeight / 2 },
+            (Vector2){ 80.0f, (float)screenHeight / 2 + 40.0f },
+            (Vector2){ 80.0f, (float)screenHeight / 2 - 40.0f },
             WHITE
         );
         // RIGHT ARROW
         DrawTriangle(
-            (Vector2){ (float)GetScreenWidth() - 40.0f, (float)GetScreenHeight() / 2 },
-            (Vector2){ (float)GetScreenWidth() - 80.0f, (float)GetScreenHeight() / 2 - 40.0f },
-            (Vector2){ (float)GetScreenWidth() - 80.0f, (float)GetScreenHeight() / 2 + 40.0f },
+            (Vector2){ (float)screenWidth - 40.0f, (float)screenHeight / 2 },
+            (Vector2){ (float)screenWidth - 80.0f, (float)screenHeight / 2 - 40.0f },
+            (Vector2){ (float)screenWidth - 80.0f, (float)screenHeight / 2 + 40.0f },
             WHITE
         );
 }

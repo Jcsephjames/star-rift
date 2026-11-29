@@ -27,7 +27,7 @@ inline void DrawStatCard(Rectangle rect, const char* label, int value, Color car
 }
 
 inline void DrawCenteredText(const char* text, int y, int fontSize, Color color) {
-    int x = GetScreenWidth() / 2 - MeasureText(text, fontSize) / 2;
+    int x = screenWidth / 2 - MeasureText(text, fontSize) / 2;
     DrawText(text, x, y, fontSize, color);
 }
 

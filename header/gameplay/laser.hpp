@@ -2,6 +2,7 @@
 #define LASER_HPP
 
 #include <raylib.h>
+#include <cmath>
 #include <vector>
 #include "ship.hpp"
 
@@ -38,10 +39,7 @@ class Laser {
             DrawRectanglePro(destRec, origin, rotationDegrees, color);
         }
     
-        bool IsOffScreen() const {
-            return position.x < 0 || position.x > GetScreenWidth() ||
-                   position.y < 0 || position.y > GetScreenHeight();
-        }
+        bool IsOffScreen() const;
     };
     
 #endif

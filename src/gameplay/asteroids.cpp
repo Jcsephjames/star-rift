@@ -142,15 +142,15 @@ float GetAsteroidRadius(AsteroidSize size) {
 Asteroid CreateAsteroid(Vector2 position, Vector2 velocity, float rotation, float rotationSpeed, AsteroidSize size, float age, float health) {
     return (Asteroid){
         .active = true,
-        .position = position,
-        .velocity = velocity,
-        .rotation = rotation,
-        .rotationSpeed = rotationSpeed,
-        .size = size,
         .age = age,
         .health = health,
         .hitFlashTimer = 0.0f,
-        .collisionDamageCooldown = 0.0f
+        .collisionDamageCooldown = 0.0f,
+        .position = position,
+        .velocity = velocity,
+        .size = size,
+        .rotation = rotation,
+        .rotationSpeed = rotationSpeed
     };
 }
 

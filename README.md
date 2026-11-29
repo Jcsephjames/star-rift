@@ -51,6 +51,7 @@ Press **C** on the main menu (or **P → Controls** in-game) for the full contro
 
 | Context | Keys | Action |
 |---------|------|--------|
+| Any screen | F11 (Fn + F11 on some Macs) | Toggle between borderless fullscreen and a resizable window |
 | Main menu | W / S | Navigate options |
 | Main menu | Enter | Select |
 | Main menu | C | Toggle controls overlay |
