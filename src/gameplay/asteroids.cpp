@@ -216,7 +216,6 @@ static void DestroyEnemyFromAsteroid(Enemy& enemy) {
         cosf(driftRad) * enemy.ship.speed * 0.4f,
         sinf(driftRad) * enemy.ship.speed * 0.4f
     };
-    SpawnBomberPickup(enemy.ship, enemy.position);
     SpawnScrapPickup(enemy.position, GetEnemyScrapDrop(enemy.tier), driftVelocity);
     enemy.active = false;
 }

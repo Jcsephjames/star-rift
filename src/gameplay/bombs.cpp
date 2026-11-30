@@ -9,6 +9,8 @@
 #include "globals.hpp"
 #include "player.hpp"
 #include <algorithm>
+#include <cmath>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -29,6 +31,20 @@ bool Within(Vector2 a, Vector2 b, float radius) {
     return dx * dx + dy * dy <= radius * radius;
 }
 
+// Fraction of the circular hitbox covered by the blast.
+float BlastCoverage(Vector2 origin, Vector2 centre, float radius) {
+    if (radius <= 0.0f) return Within(origin, centre, blastRadius) ? 1.0f : 0.0f;
+    const double d = std::hypot(double(origin.x) - centre.x, double(origin.y) - centre.y);
+    const double r = radius, R = blastRadius;
+    if (d >= R + r) return 0.0f;
+    if (d <= std::abs(R - r)) return float(std::min(1.0, R * R / (r * r)));
+    const double a = std::clamp((d*d + r*r - R*R) / (2*d*r), -1.0, 1.0);
+    const double b = std::clamp((d*d + R*R - r*r) / (2*d*R), -1.0, 1.0);
+    const double area = r*r * (std::acos(a) - a * std::sqrt(1 - a*a))
+                      + R*R * (std::acos(b) - b * std::sqrt(1 - b*b));
+    return float(std::clamp(area / (std::acos(-1.0) * r*r), 0.0, 1.0));
+}
+
 bool Contact(Vector2 position) {
     if (enemiesOn) for (const auto& enemy : enemies)
         if (enemy.active && Within(position, enemy.position, triggerRadius + enemy.radius)) return true;
@@ -40,20 +56,25 @@ bool Contact(Vector2 position) {
 void Detonate(Vector2 position) {
     SpawnExplosion(position, LARGE);
     SpawnFloatingText(position, "BLAST!", gold);
-    if (Within(position, player.position, blastRadius)) {
-        player.life = std::max(0.0f, player.life - selfDamage);
-        TriggerPlayerHitShake(selfDamage);
+    const float playerDamage = selfDamage * BlastCoverage(position, player.position, player.radius);
+    if (playerDamage > 0.0f) {
+        player.life = std::max(0.0f, player.life - playerDamage);
+        TriggerPlayerHitShake(playerDamage);
     }
     // Snapshot the targets so fragments created by a blast aren't hit by that same blast.
-    std::vector<int> rocks;
+    std::vector<std::pair<int, float>> rocks;
     if (asteroidsOn) for (int i = 0; i < MAX_ASTEROIDS; ++i) {
         const auto& rock = asteroids[i];
-        if (rock.active && Within(position, rock.position, blastRadius + rock.radius)) rocks.push_back(i);
+        if (!rock.active) continue;
+        const float coverage = BlastCoverage(position, rock.position, rock.radius);
+        if (coverage > 0.0f) rocks.emplace_back(i, coverage <= 0.5f ? targetDamage * 0.5f : targetDamage);
     }
-    for (int i : rocks) DamageAsteroidWithBomb(i, targetDamage);
-    if (enemiesOn) for (auto& enemy : enemies)
-        if (enemy.active && Within(position, enemy.position, blastRadius + enemy.radius))
-            DamageEnemyWithBomb(enemy, targetDamage);
+    for (const auto& [index, damage] : rocks) DamageAsteroidWithBomb(index, damage);
+    if (enemiesOn) for (auto& enemy : enemies) {
+        if (!enemy.active) continue;
+        const float damage = targetDamage * BlastCoverage(position, enemy.position, enemy.radius);
+        if (damage > 0.0f) DamageEnemyWithBomb(enemy, damage);
+    }
 }
 }
 
