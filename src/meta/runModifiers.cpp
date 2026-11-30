@@ -1,4 +1,5 @@
 #include "runModifiers.hpp"
+#include "effects.hpp"
 #include "player.hpp"
 #include "metaProgression.hpp"
 #include "globals.hpp"
@@ -148,9 +149,12 @@ void ApplyRunUpgrade(int upgradeId, UpgradeRarity rarity) {
     }
 
     switch (upgradeId) {
-        case 0: // Full Repair
+        case 0: { // Full Repair
+            const float before = player.life;
             player.life = GetEffectiveMaxHealth();
+            SpawnHealingText(player.position, player.life - before);
             break;
+        }
 
         // --- Commons ---
         case 1: // Focused Optics

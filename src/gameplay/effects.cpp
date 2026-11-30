@@ -186,6 +186,11 @@ void SpawnLaserImpact(Vector2 position) {
     TriggerScreenShake(1.5f, 0.05f);
 }
 
+void SpawnHealingText(Vector2 position, float gainedHP) {
+    if (gainedHP <= 0.0f) return;
+    SpawnFloatingText(position, TextFormat("+%.3g HP", gainedHP), {105, 255, 159, 255});
+}
+
 void SpawnFloatingText(Vector2 position, const char* text, Color color) {
     for (int i = 0; i < MAX_FLOATING_TEXTS; i++) {
         if (floatingTexts[i].active) continue;

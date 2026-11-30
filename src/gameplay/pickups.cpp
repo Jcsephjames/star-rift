@@ -1,4 +1,5 @@
 #include "pickups.hpp"
+#include "effects.hpp"
 #include "globals.hpp"
 #include "audio.hpp"
 #include "player.hpp"
@@ -103,7 +104,9 @@ void UpdatePickups(float deltaTime) {
         float collectRadius = GetEffectivePickupRadius(baseRadius);
         if (CheckCollisionPointCircle(player.position, pickup->position, collectRadius)) {
             float healAmount = GetEffectiveHealthPickupAmount(pickup->healthValue);
-            player.life = fminf(player.life + healAmount, player.maxHealth);
+            const float before = player.life;
+            player.life = fminf(before + healAmount, player.maxHealth);
+            SpawnHealingText(pickup->position, player.life - before);
             PlaySfx(SfxId::HEALTH_PICKUP);
             pickup->active = false;
         }

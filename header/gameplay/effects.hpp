@@ -49,6 +49,7 @@ struct FloatingText {
     char text[32];
 };
 
+void SpawnHealingText(Vector2 position, float gainedHP);
 void SpawnFloatingText(Vector2 position, const char* text, Color color);
 void UpdateFloatingTexts(float deltaTime);
 void DrawFloatingTexts();

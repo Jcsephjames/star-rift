@@ -155,6 +155,11 @@ Asteroid CreateAsteroid(Vector2 position, Vector2 velocity, float rotation, floa
     };
 }
 
+static void SpawnAsteroidExplosion(Vector2 position, AsteroidSize size) {
+    SpawnExplosion(position, size);
+    SpawnFloatingText(position, "BOOM!", {255, 155, 100, 255});
+}
+
 static void SplitAsteroid(const Asteroid& asteroid, float speedMultiplier);
 
 static void DestroyAsteroidAt(int index) {
@@ -167,7 +172,7 @@ static void DestroyAsteroidAt(int index) {
     if (asteroid.size != SMALL) {
         SplitAsteroid(asteroid, 1.0f);
     } else {
-        SpawnExplosion(asteroid.position, asteroid.size);
+        SpawnAsteroidExplosion(asteroid.position, asteroid.size);
     }
     SpawnScrapPickup(asteroid.position, scrapAmount, scrapDrift);
     asteroid.active = false;
@@ -176,7 +181,7 @@ static void DestroyAsteroidAt(int index) {
         asteroidsCleared++;
         const int points = asteroid.size == SMALL ? 10 : asteroid.size == MEDIUM ? 20 : 30;
         currentRun.score += points;
-        SpawnFloatingText(asteroid.position, TextFormat("+%d", points), {130, 225, 255, 255});
+        SpawnFloatingText({asteroid.position.x, asteroid.position.y + 25.0f}, TextFormat("+%d", points), {130, 225, 255, 255});
         CheckAsteroidsVictory();
     }
 }
@@ -208,7 +213,7 @@ static void DestroyEnemyFromAsteroid(Enemy& enemy) {
 
 static void SplitAsteroid(const Asteroid& asteroid, float speedMultiplier) {
     if (asteroid.size == SMALL) {
-        SpawnExplosion(asteroid.position, asteroid.size);
+        SpawnAsteroidExplosion(asteroid.position, asteroid.size);
         return;
     }
 
@@ -232,7 +237,7 @@ static void SplitAsteroid(const Asteroid& asteroid, float speedMultiplier) {
         }
     }
 
-    SpawnExplosion(asteroid.position, asteroid.size);
+    SpawnAsteroidExplosion(asteroid.position, asteroid.size);
 }
 
 void AsteroidUpdate(Asteroid* asteroid, float deltaTime){
@@ -403,8 +408,8 @@ void CheckAsteroidAsteroidCollisions() {
                 // Rule 2: Small vs Small → only break if impactEnergy > threshold
                 if (a1.size == SMALL && a2.size == SMALL) {
                     if (impactEnergy > breakThreshold) {
-                        SpawnExplosion(a1.position, SMALL);
-                        SpawnExplosion(a2.position, SMALL);
+                        SpawnAsteroidExplosion(a1.position, SMALL);
+                        SpawnAsteroidExplosion(a2.position, SMALL);
                         a1.active = false;
                         a2.active = false;
                     } else {
