@@ -51,15 +51,15 @@ inline bool PadNavPressed(int direction) {
 }
 inline bool BoostHeld() { return IsKeyDown(KEY_LEFT_SHIFT) || PadAxis(GAMEPAD_AXIS_RIGHT_Y) < -0.35f; }
 inline bool BrakeHeld() { return IsKeyDown(KEY_S) || PadAxis(GAMEPAD_AXIS_RIGHT_Y) > 0.35f; }
-inline float PadTurnRate(float standardRate, float precisionRate) {
+inline float PadTurnRate(float standardRate, float fastRate, float dpadRate) {
     const int pad = ArcadePad();
     if (pad < 0) return 0.0f;
     const float x = GetGamepadAxisMovement(pad, GAMEPAD_AXIS_LEFT_X);
     constexpr float deadZone = 0.18f;
     const float rate = GetGamepadAxisMovement(pad, GAMEPAD_AXIS_LEFT_TRIGGER) > 0.25f
-        ? precisionRate : standardRate;
+        ? fastRate : standardRate;
     if (x > deadZone) return rate * (x - deadZone) / (1.0f - deadZone);
     if (x < -deadZone) return rate * (x + deadZone) / (1.0f - deadZone);
-    return (IsGamepadButtonDown(pad, GAMEPAD_BUTTON_LEFT_FACE_RIGHT) ? standardRate : 0.0f)
-         - (IsGamepadButtonDown(pad, GAMEPAD_BUTTON_LEFT_FACE_LEFT) ? standardRate : 0.0f);
+    return (IsGamepadButtonDown(pad, GAMEPAD_BUTTON_LEFT_FACE_RIGHT) ? dpadRate : 0.0f)
+         - (IsGamepadButtonDown(pad, GAMEPAD_BUTTON_LEFT_FACE_LEFT) ? dpadRate : 0.0f);
 }
