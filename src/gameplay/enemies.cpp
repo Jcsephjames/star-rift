@@ -42,10 +42,10 @@ static const int RARE_SCRAP = 44;
 static const float ELITE_HEALTH = 25.0f;
 static const float ELITE_DROP = 15.0f;
 static const int ELITE_SCRAP = 76;
-static const float FALCON_HEALTH = 250.0f;
+static const float FALCON_HEALTH = 300.0f;
 static const float FALCON_DROP = 100.0f;
 static const int FALCON_SCRAP = 92;
-static const float DEATH_STAR_HEALTH = 1800.0f;
+static const float DEATH_STAR_HEALTH = 2200.0f;
 static const float DEATH_STAR_DROP = 150.0f;
 static const int DEATH_STAR_SCRAP = 200;
 
@@ -169,7 +169,6 @@ struct PendingEnemySpawn {
     bool active;
     bool isBossSpawn;
     bool spawnAtArenaCenter;
-    bool hasEscort;
     float timer;
     float warningDuration;
     bool spawnLeft;
@@ -181,7 +180,6 @@ struct PendingEnemySpawn {
 };
 
 static PendingEnemySpawn pendingSpawn = { false };
-static bool nextBossSpawnHasEscort = false;
 
 static bool IsBossTier(EnemyTier tier) {
     return tier == EnemyTier::FALCON || tier == EnemyTier::DEATH_STAR;
@@ -195,10 +193,6 @@ bool IsBossEncounter() {
 
 float GetWaveTimeRemaining() { return fmaxf(0.0f, currentWaveDuration - waveElapsed); }
 float GetWaveProgress() { return fminf(1.0f, waveElapsed / currentWaveDuration); }
-
-static float EscortSpawnY(float y) {
-    return (y < gameHeight / 2.0f) ? y + gameHeight * 0.40f : y - gameHeight * 0.40f;
-}
 
 static SpawnChoice GetBossSpawnChoice() {
     ShipAllegiance playerAllegiance = Ship::GetAllegianceForType(player.starshipType);
@@ -262,10 +256,7 @@ static int GetActiveEnemyCap() {
     if (waveBonus > 4) waveBonus = 4;
 
     int cap = baseCap + waveBonus + GetDifficultyEnemyCapBonus();
-    if (IsBossEncounter()) {
-        const int bossCap = (currentWave == DEATH_STAR_WAVE ? 20 : 16) + GetDifficultyEnemyCapBonus();
-        return (3 * bossCap + 2) / 4;
-    }
+    if (IsBossEncounter()) return 2; // One boss and at most one reinforcement.
     return cap < LATE_GAME_ENEMY_CAP ? cap : LATE_GAME_ENEMY_CAP;
 }
 
@@ -277,11 +268,7 @@ static float GetSpawnInterval() {
     int wave = GetEnemyWave();
     interval -= (wave - 1) * WAVE_SPAWN_INTERVAL_REDUCTION;
     interval = fmaxf(MIN_SPAWN_INTERVAL, interval);
-    // Pending warnings pause the spawn clock, so scale the whole spawn cycle.
-    if (IsBossEncounter()) {
-        constexpr float warning = 0.85f;
-        return (fmaxf(0.30f, interval * 0.25f) + warning) / 0.90f - warning;
-    }
+    if (IsBossEncounter()) return 10.0f; // Plus the spawn warning.
     if (IsAsteroidFieldWave()) return interval;
     return fmaxf(0.05f, (interval + SPAWN_WARNING_DURATION) / 1.15f - SPAWN_WARNING_DURATION);
 }
@@ -363,12 +350,7 @@ static void BeginPendingSpawn(bool isBoss) {
     float angleBase = spawnLeft ? 0.0f : 180.0f;
 
     SpawnChoice choice = isBoss ? GetBossSpawnChoice() : PickOpposingShip();
-    const bool bossReinforcement = !isBoss && IsBossEncounter();
-    const bool hasEscort = bossReinforcement && nextBossSpawnHasEscort;
-    if (isBoss) nextBossSpawnHasEscort = false;
-    if (bossReinforcement) nextBossSpawnHasEscort = !nextBossSpawnHasEscort;
-    float warningDuration = isBoss ? BOSS_SPAWN_WARNING_DURATION
-        : (bossReinforcement ? 0.85f : SPAWN_WARNING_DURATION);
+    float warningDuration = isBoss ? BOSS_SPAWN_WARNING_DURATION : SPAWN_WARNING_DURATION;
     float spawnY = isBoss
         ? gameHeight * 0.5f
         : (float)GetRandomValue(80, gameHeight - 80);
@@ -377,7 +359,6 @@ static void BeginPendingSpawn(bool isBoss) {
         .active = true,
         .isBossSpawn = isBoss,
         .spawnAtArenaCenter = false,
-        .hasEscort = hasEscort,
         .timer = warningDuration,
         .warningDuration = warningDuration,
         .spawnLeft = spawnLeft,
@@ -392,14 +373,12 @@ static void BeginPendingSpawn(bool isBoss) {
 static void BeginDeathStarPendingSpawn() {
     deathStarSpawnQueued = false;
     deathStarSpawnedThisGame = true;
-    nextBossSpawnHasEscort = false;
 
     SpawnChoice choice = GetDeathStarSpawnChoice();
     pendingSpawn = {
         .active = true,
         .isBossSpawn = true,
         .spawnAtArenaCenter = true,
-        .hasEscort = false,
         .timer = DEATH_STAR_SPAWN_WARNING_DURATION,
         .warningDuration = DEATH_STAR_SPAWN_WARNING_DURATION,
         .spawnLeft = false,
@@ -437,13 +416,6 @@ static void CompletePendingSpawn() {
         pendingSpawn.breakDirection
     );
     if (spawned >= 0 && pendingSpawn.isBossSpawn) SpawnBossBombRefill();
-    if (pendingSpawn.hasEscort && IsBossEncounter() && CountActiveEnemies() < GetActiveEnemyCap()) {
-        SpawnChoice escort = PickOpposingShip();
-        const bool left = !pendingSpawn.spawnLeft;
-        SpawnEnemyAt(escort, PickPlaystyle(escort.tier),
-            {left ? -40.0f : gameWidth + 40.0f, EscortSpawnY(pendingSpawn.spawnY)},
-            (left ? 0.0f : 180.0f) + GetRandomValue(-20, 20), left ? -1.0f : 1.0f);
-    }
     pendingSpawn.active = false;
 }
 
@@ -538,6 +510,14 @@ static void EnemySpawnTimer(float deltaTime) {
     if (!enemiesOn || asteroidsMode) return;
 
     UpdateWaves(deltaTime);
+
+    // Existing fighters retreat as the boss arrives; no kill rewards.
+    if (bossSpawnQueued || deathStarSpawnQueued) {
+        for (Enemy& enemy : enemies) {
+            if (!IsBossTier(enemy.tier)) enemy.active = false;
+        }
+        enemySpawnTimer = 0.0f;
+    }
 
     // A queued encounter takes priority over regular warnings.
     if (pendingSpawn.active && !(bossSpawnQueued || deathStarSpawnQueued)) return;
@@ -1373,10 +1353,6 @@ static void DrawSpawnWarning() {
         DrawSpawnPortal(edgeX, pendingSpawn.spawnY, pendingSpawn.spawnLeft, progress, pulse);
     }
 
-    if (pendingSpawn.hasEscort && IsBossEncounter() && CountActiveEnemies() + 1 < GetActiveEnemyCap()) {
-        const bool left = !pendingSpawn.spawnLeft;
-        DrawSpawnPortal(left ? 0.0f : float(gameWidth), EscortSpawnY(pendingSpawn.spawnY), left, progress, pulse);
-    }
 }
 
 static void DrawBossIncoming() {
