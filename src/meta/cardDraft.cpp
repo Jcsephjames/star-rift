@@ -34,6 +34,8 @@ static struct UpgradeDef {
     { 0, "Full Repair", "Restore hull to 100%", UpgradeRarity::COMMON },
 
     // Commons
+    { UPGRADE_BLAST_LINING, "Blast Lining", "-20% blast damage taken", UpgradeRarity::COMMON },
+    { UPGRADE_COMPOSITE_PLATING, "Composite Plating", "-4% all damage taken", UpgradeRarity::COMMON },
     { UPGRADE_RANGE_OPTICS, "Range Optics", "+10% laser range", UpgradeRarity::COMMON },
     { 1, "Focused Optics", "+10% laser damage", UpgradeRarity::COMMON },
     { 2, "Kinetic Ram", "+10% melee damage", UpgradeRarity::COMMON },
@@ -49,6 +51,8 @@ static struct UpgradeDef {
     { 12, "Medkit Tuning", "+50% health pickup heal", UpgradeRarity::COMMON },
 
     // Rares
+    { UPGRADE_BLAST_SHIELDING, "Blast Shielding", "-35% blast damage taken", UpgradeRarity::RARE },
+    { UPGRADE_ADAPTIVE_ARMOUR, "Adaptive Armour", "-7% all damage taken", UpgradeRarity::RARE },
     { 13, "Mirror Plating", "+20% laser reflect chance", UpgradeRarity::RARE },
     { 14, "Erratic Turret", "Random laser every 4s", UpgradeRarity::RARE },
     { 15, "Rapid Cycle", "-10% shot cooldown", UpgradeRarity::RARE },
@@ -73,6 +77,7 @@ static struct UpgradeDef {
     { 26, "Siege Lasers", "+30% laser dmg, -10% cooldown", UpgradeRarity::EPIC },
 
     // Legendaries
+    { UPGRADE_SIEGE_PAYLOAD, "Siege Payload", "+50% blast damage\n-50% blast damage taken", UpgradeRarity::LEGENDARY },
     { UPGRADE_RANGE_HORIZON, "Horizon Emitter", "+75% laser range, -10% laser damage", UpgradeRarity::LEGENDARY },
     { 27, "Juggernaut Protocol", "+100% collision dmg", UpgradeRarity::LEGENDARY },
     { 28, "Scrap Magnate", "+200% scrap, +100% pickup range", UpgradeRarity::LEGENDARY },
@@ -85,6 +90,7 @@ static const int UPGRADE_POOL_SIZE = sizeof(upgradePool) / sizeof(upgradePool[0]
 
 static const char* GetUpgradeTradeOffWarning(int upgradeId) {
     switch (upgradeId) {
+        case UPGRADE_SIEGE_PAYLOAD: return "-15% ship speed";
         case 27: return "-50% laser damage";
         case 29: return "Cannot boost";
         case 30: return "+30% melee damage taken";
@@ -146,6 +152,11 @@ void DrawUpgradeIcon(int upgradeId, Vector2 center, float size, Color color) {
             DrawLineEx({ center.x + s * 0.5f, center.y - s * 0.2f }, { center.x + s * 0.9f, center.y - s * 0.5f }, 2.5f, color);
             break;
         }
+        case UPGRADE_BLAST_LINING:
+        case UPGRADE_BLAST_SHIELDING:
+        case UPGRADE_COMPOSITE_PLATING:
+        case UPGRADE_ADAPTIVE_ARMOUR:
+        case UPGRADE_SIEGE_PAYLOAD:
         case 3: case 30: { // Melee reduction / fortress
             DrawRectangleLines((int)(center.x - s * 0.75f), (int)(center.y - s * 0.55f), (int)(s * 1.5f), (int)(s * 1.1f), color);
             DrawLineEx({ center.x - s * 0.4f, center.y }, { center.x + s * 0.4f, center.y }, 2.0f, Fade(color, 0.7f));
@@ -400,7 +411,7 @@ static void DrawDraftCard(const DraftCard& card, float x, float y, float w, floa
     const char* warning = GetUpgradeTradeOffWarning(card.upgradeId);
     if (warning) {
         const Color warnColor = { 255, 80, 80, 255 };
-        DrawArcadeText(warning, int(x + 14), int(y + 166), 15, warnColor);
+        DrawArcadeText(warning, int(x + 14), int(y + (card.upgradeId == UPGRADE_SIEGE_PAYLOAD ? 190 : 166)), 15, warnColor);
     }
 }
 

@@ -65,17 +65,29 @@ float GetPrimaryFireRateScale(bool braking) {
 }
 
 float GetEffectiveSpeed() {
-    return player.speed * runMods.speedMult;
+    return player.speed * runMods.speedMult * runMods.speedPenaltyMult;
+}
+
+float GetEffectiveAllDamageTaken(float damage) {
+    return damage * runMods.allDamageTakenMult;
+}
+
+float GetEffectiveBlastDamageTaken(float damage) {
+    return GetEffectiveAllDamageTaken(damage * runMods.blastTakenMult);
+}
+
+float GetEffectiveOutgoingBlastDamage(float damage) {
+    return damage * runMods.blastDamageMult;
 }
 
 float GetEffectiveLaserDamageTaken(float damage) {
     float reduction = fminf(runMods.laserDamageReduction, kLaserDrCap);
-    return damage * (1.0f - reduction);
+    return GetEffectiveAllDamageTaken(damage * (1.0f - reduction));
 }
 
 float GetEffectiveMeleeDamageTaken(float damage) {
     float reduction = fminf(runMods.meleeDamageReduction, kMeleeDrCap);
-    return damage * (1.0f - reduction) * runMods.meleeDamageTakenMult;
+    return GetEffectiveAllDamageTaken(damage * (1.0f - reduction) * runMods.meleeDamageTakenMult);
 }
 
 float GetEffectiveOutgoingMeleeDamage(float baseDamage) {
@@ -239,6 +251,24 @@ void ApplyRunUpgrade(int upgradeId, UpgradeRarity rarity) {
         case UPGRADE_RANGE_HORIZON:
             runMods.laserRangeMult += 0.75f;
             runMods.laserDamagePenaltyMult *= 0.90f;
+            break;
+
+        case UPGRADE_BLAST_LINING:
+            runMods.blastTakenMult *= 0.80f;
+            break;
+        case UPGRADE_BLAST_SHIELDING:
+            runMods.blastTakenMult *= 0.65f;
+            break;
+        case UPGRADE_COMPOSITE_PLATING:
+            runMods.allDamageTakenMult *= 0.96f;
+            break;
+        case UPGRADE_ADAPTIVE_ARMOUR:
+            runMods.allDamageTakenMult *= 0.93f;
+            break;
+        case UPGRADE_SIEGE_PAYLOAD:
+            runMods.blastDamageMult *= 1.50f;
+            runMods.blastTakenMult *= 0.50f;
+            runMods.speedPenaltyMult *= 0.85f;
             break;
 
         case UPGRADE_BOMB_RACK:

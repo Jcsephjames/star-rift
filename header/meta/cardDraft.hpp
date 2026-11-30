@@ -32,6 +32,11 @@ inline constexpr int UPGRADE_RANGE_ARRAY = 35;
 inline constexpr int UPGRADE_RANGE_HORIZON = 36;
 inline constexpr int UPGRADE_BOMB_RACK = 37;
 inline constexpr int UPGRADE_BOMB_BAY = 38;
+inline constexpr int UPGRADE_BLAST_LINING = 39;
+inline constexpr int UPGRADE_BLAST_SHIELDING = 40;
+inline constexpr int UPGRADE_COMPOSITE_PLATING = 41;
+inline constexpr int UPGRADE_ADAPTIVE_ARMOUR = 42;
+inline constexpr int UPGRADE_SIEGE_PAYLOAD = 43;
 
 void DrawUpgradeIcon(int upgradeId, Vector2 center, float size, Color color);
 

@@ -8,6 +8,7 @@
 #include "game.hpp"
 #include "globals.hpp"
 #include "player.hpp"
+#include "runModifiers.hpp"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -56,7 +57,9 @@ bool Contact(Vector2 position) {
 void Detonate(Vector2 position) {
     SpawnExplosion(position, LARGE);
     SpawnFloatingText(position, "BLAST!", gold);
-    const float playerDamage = selfDamage * BlastCoverage(position, player.position, player.radius);
+    const float playerDamage = GetEffectiveBlastDamageTaken(
+        selfDamage * BlastCoverage(position, player.position, player.radius));
+    const float outgoingDamage = GetEffectiveOutgoingBlastDamage(targetDamage);
     if (playerDamage > 0.0f) {
         player.life = std::max(0.0f, player.life - playerDamage);
         TriggerPlayerHitShake(playerDamage);
@@ -67,12 +70,12 @@ void Detonate(Vector2 position) {
         const auto& rock = asteroids[i];
         if (!rock.active) continue;
         const float coverage = BlastCoverage(position, rock.position, rock.radius);
-        if (coverage > 0.0f) rocks.emplace_back(i, coverage <= 0.5f ? targetDamage * 0.5f : targetDamage);
+        if (coverage > 0.0f) rocks.emplace_back(i, coverage <= 0.5f ? outgoingDamage * 0.5f : outgoingDamage);
     }
     for (const auto& [index, damage] : rocks) DamageAsteroidWithBomb(index, damage);
     if (enemiesOn) for (auto& enemy : enemies) {
         if (!enemy.active) continue;
-        const float damage = targetDamage * BlastCoverage(position, enemy.position, enemy.radius);
+        const float damage = outgoingDamage * BlastCoverage(position, enemy.position, enemy.radius);
         if (damage > 0.0f) DamageEnemyWithBomb(enemy, damage);
     }
 }
