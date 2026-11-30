@@ -3,6 +3,7 @@
 #define SCRAP_HPP
 
 #include <raylib.h>
+#include <string>
 #include "enemies.hpp"
 #include "asteroids.hpp"
 
@@ -22,6 +23,8 @@ struct ScrapPickup {
     Vector2 position;
     Vector2 velocity;
     int amount;
+    const char* sourceKind;
+    std::string sourceName;
     float lifetime;
     float rotation;
     float spinSpeed;
@@ -30,7 +33,7 @@ struct ScrapPickup {
 };
 
 void InitScrapPickups();
-void SpawnScrapPickup(Vector2 position, int amount, Vector2 driftVelocity);
+void SpawnScrapPickup(Vector2 position, int amount, Vector2 driftVelocity, const char* sourceKind, const char* sourceName);
 void UpdateScrapPickups(float deltaTime);
 void DrawScrapPickups();
 

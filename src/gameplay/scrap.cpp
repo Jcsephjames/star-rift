@@ -1,4 +1,5 @@
 #include "scrap.hpp"
+#include "playtestLog.hpp"
 #include "audio.hpp"
 #include "globals.hpp"
 #include "player.hpp"
@@ -59,7 +60,7 @@ void InitScrapPickups() {
     }
 }
 
-void SpawnScrapPickup(Vector2 position, int amount, Vector2 driftVelocity) {
+void SpawnScrapPickup(Vector2 position, int amount, Vector2 driftVelocity, const char* sourceKind, const char* sourceName) {
     if (amount <= 0) return;
 
     for (int i = 0; i < MAX_SCRAP_PICKUPS; i++) {
@@ -70,6 +71,8 @@ void SpawnScrapPickup(Vector2 position, int amount, Vector2 driftVelocity) {
             .position = position,
             .velocity = driftVelocity,
             .amount = amount,
+            .sourceKind = sourceKind,
+            .sourceName = sourceName,
             .lifetime = 14.0f,
             .rotation = (float)GetRandomValue(0, 360),
             .spinSpeed = (float)GetRandomValue(-90, 90),
@@ -157,6 +160,7 @@ void UpdateScrapPickups(float deltaTime) {
         float collectRadius = GetEffectivePickupRadius(baseRadius);
         if (CheckCollisionPointCircle(player.position, scrap->position, collectRadius)) {
             int totalScrap = GetBonusScrap(scrap->amount);
+            LogPlaytestEvent("scrap_pickup", scrap->sourceKind, scrap->sourceName.c_str(), totalScrap, scrap->amount);
             AddScrap(scrap->amount);
             SpawnFloatingText(
                 scrap->position,

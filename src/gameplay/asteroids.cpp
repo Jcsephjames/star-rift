@@ -181,7 +181,7 @@ static void DestroyAsteroidAt(int index, const char* cause) {
     } else {
         SpawnAsteroidExplosion(asteroid.position, asteroid.size);
     }
-    SpawnScrapPickup(asteroid.position, scrapAmount, scrapDrift);
+    SpawnScrapPickup(asteroid.position, scrapAmount, scrapDrift, "asteroid", RockSize(asteroid.size));
     asteroid.active = false;
 
     if (asteroidsMode) {
@@ -224,7 +224,8 @@ static void DestroyEnemyFromAsteroid(Enemy& enemy) {
         cosf(driftRad) * enemy.ship.speed * 0.4f,
         sinf(driftRad) * enemy.ship.speed * 0.4f
     };
-    SpawnScrapPickup(enemy.position, GetEnemyScrapDrop(enemy.tier), driftVelocity);
+    SpawnScrapPickup(enemy.position, GetEnemyScrapDrop(enemy.tier), driftVelocity,
+                    "ship_asteroid_kill", enemy.ship.name.c_str());
     enemy.active = false;
 }
 
@@ -338,10 +339,10 @@ void AsteroidSpawnTimer(float deltaTime) {
 
     if (!asteroidsMode) {
         bool fieldWave = IsAsteroidFieldWave();
-        int baseChance = fieldWave ? 65 : 42;
-        float spawnMult = SPAWN_RATE_BOOST * GetDifficultySpawnMultiplier();
-        int spawnChance = (int)(baseChance * spawnMult);
-        if (spawnChance > 99) spawnChance = 99;
+        const int baseChance = fieldWave ? 65 : 42;
+        const float spawnMult = SPAWN_RATE_BOOST * GetDifficultySpawnMultiplier();
+        int spawnChance = std::min(99, int(baseChance * spawnMult));
+        if (!fieldWave && !IsBossEncounter()) spawnChance = int((spawnChance + 1) * 0.65f + 0.5f) - 1;
         if (GetRandomValue(0, 100) > spawnChance) return;
         float baseInterval = fieldWave
             ? (float)GetRandomValue(2, 4)

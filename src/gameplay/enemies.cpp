@@ -35,13 +35,13 @@ static const float DEATH_STAR_SPAWN_WARNING_DURATION = 4.5f;
 
 static const float GRUNT_HEALTH = 10.0f;
 static const float GRUNT_DROP = 5.0f;
-static const int GRUNT_SCRAP = 10;
+static const int GRUNT_SCRAP = 20;
 static const float RARE_HEALTH = 20.0f;
 static const float RARE_DROP = 10.0f;
-static const int RARE_SCRAP = 22;
+static const int RARE_SCRAP = 44;
 static const float ELITE_HEALTH = 25.0f;
 static const float ELITE_DROP = 15.0f;
-static const int ELITE_SCRAP = 38;
+static const int ELITE_SCRAP = 76;
 static const float FALCON_HEALTH = 250.0f;
 static const float FALCON_DROP = 100.0f;
 static const int FALCON_SCRAP = 92;
@@ -275,7 +275,13 @@ static float GetSpawnInterval() {
     int wave = GetEnemyWave();
     interval -= (wave - 1) * WAVE_SPAWN_INTERVAL_REDUCTION;
     interval = fmaxf(MIN_SPAWN_INTERVAL, interval);
-    return IsBossEncounter() ? fmaxf(0.30f, interval * 0.25f) : interval;
+    // Pending warnings pause the spawn clock, so scale the whole spawn cycle.
+    if (IsBossEncounter()) {
+        constexpr float warning = 0.85f;
+        return (fmaxf(0.30f, interval * 0.25f) + warning) / 0.90f - warning;
+    }
+    if (IsAsteroidFieldWave()) return interval;
+    return fmaxf(0.05f, (interval + SPAWN_WARNING_DURATION) / 1.15f - SPAWN_WARNING_DURATION);
 }
 
 static EnemyPlaystyle PickPlaystyle(EnemyTier tier) {
@@ -1027,6 +1033,16 @@ static void UpdateEnemyAI(Enemy* enemy, float deltaTime) {
     float angleToPlayer = atan2f(toPlayer.y, toPlayer.x) * RAD2DEG + 90.0f;
     angleToPlayer = NormalizeAngle(angleToPlayer);
 
+    if (enemy->playstyle != EnemyPlaystyle::BOSS_STATION &&
+        !(enemy->playstyle == EnemyPlaystyle::BOSS_BLADE && enemy->commitTimer > 0.0f) &&
+        distance > 0.01f && distance < enemy->radius + player.radius + 85.0f &&
+        Vector2DotProduct(AngleToForward(enemy->direction), Vector2Scale(toPlayer, 1.0f / distance)) > 0.45f) {
+        // Break away before making contact, rather than treating the player as a ram target.
+        const float peel = NormalizeAngle(angleToPlayer + enemy->breakDirection * 100.0f);
+        MoveEnemy(enemy, peel, deltaTime, 0.55f);
+        return;
+    }
+
     if (enemy->playstyle == EnemyPlaystyle::BOSS_STATION) {
         UpdateBossStationAI(enemy, deltaTime, distance, angleToPlayer);
     } else if (enemy->playstyle == EnemyPlaystyle::BOSS_GUNNER) {
@@ -1064,7 +1080,8 @@ static void HandleEnemyDeath(Enemy& enemy, const char* cause, bool tailshotKill 
     SpawnBomberPickup(enemy.ship, enemy.position);
     const int dropMultiplier = tailshotKill && runMods.rearGunner ? 2 : 1;
     SpawnHealthPickup(enemy.position, enemy.healthDrop * dropMultiplier, driftVelocity);
-    SpawnScrapPickup(enemy.position, GetEnemyScrapDrop(enemy.tier) * dropMultiplier, driftVelocity);
+    SpawnScrapPickup(enemy.position, GetEnemyScrapDrop(enemy.tier) * dropMultiplier, driftVelocity,
+                    "ship_player_kill", enemy.ship.name.c_str());
     enemy.active = false;
     currentRun.score += 1;
     totalShipsDestroyed++;
