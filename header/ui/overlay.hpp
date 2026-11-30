@@ -125,6 +125,7 @@ struct ScrapDisplay {
     void Draw(int scrap) const;
 };
 
+void InitGameOverlay();
 void DrawGameOverlay(const Player& player, float life, float boost, bool isStalled, int score, int scrap, float time);
 
 

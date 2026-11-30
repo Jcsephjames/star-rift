@@ -28,6 +28,7 @@ void Game::InitGame()
 {
     // Initialize player
     InitEffects();
+    InitGameOverlay();
     InitEngineExhaust();
     InitScrapPickups();
     InitRunModifiers();

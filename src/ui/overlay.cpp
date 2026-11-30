@@ -408,23 +408,62 @@ static TimeDisplay timeDisplay({10, 128}, OverlaySize::MEDIUM);
 static ScrapDisplay scrapDisplay({0, 10}, OverlaySize::MEDIUM);
 
 
+struct HudMeterMotion {
+    float shown = 0.0f;
+    float linger = 0.0f;
+
+    void Update(bool active, float dt) {
+        linger = active ? 1.4f : fmaxf(0.0f, linger - dt);
+        const float step = dt * 4.5f;
+        shown = linger > 0.0f ? fminf(1.0f, shown + step) : fmaxf(0.0f, shown - step);
+    }
+};
+
+static HudMeterMotion boostMotion, hullMotion;
+static float previousHull = 1.0f;
+
+void InitGameOverlay() {
+    boostMotion = {};
+    hullMotion = {};
+    previousHull = 1.0f;
+}
+
+static void DrawSlidingMeter(int x, int y, int width, const char* label, float ratio, Color accent) {
+    ratio = fminf(1.0f, fmaxf(0.0f, ratio));
+    DrawRectangleRounded({float(x), float(y), float(width), 48}, 0.18f, 5, {19, 25, 40, 238});
+    DrawArcadeText(label, x + 12, y + 6, 16, accent);
+    const char* pct = TextFormat("%d%%", int(roundf(ratio * 100)));
+    DrawArcadeText(pct, x + width - 12 - ArcadeWidth(pct, 16), y + 6, 16, RAYWHITE);
+    DrawRectangle(x + 12, y + 31, width - 24, 8, {53, 60, 80, 255});
+    DrawRectangle(x + 12, y + 31, int((width - 24) * ratio), 8, accent);
+}
+
 void DrawGameOverlay(const Player& player, float life, float boost, bool isStalled, int score, int scrap, float time)
 {
-    const int x = gameWidth - 240;
-    const int y = gameHeight - 110;
-    DrawRectangleRounded({float(x), float(y), 228, 98}, 0.16f, 5, {19, 25, 40, 230});
-    auto meter = [x](int row, const char* label, float ratio, Color accent) {
-        ratio = fminf(1.0f, fmaxf(0.0f, ratio));
-        DrawArcadeText(label, x + 12, row, 16, accent);
-        const char* pct = TextFormat("%d%%", int(roundf(ratio * 100)));
-        DrawArcadeText(pct, x + 216 - ArcadeWidth(pct, 16), row, 16, RAYWHITE);
-        DrawRectangle(x + 12, row + 22, 204, 9, {53, 60, 80, 255});
-        DrawRectangle(x + 12, row + 22, int(204 * ratio), 9, accent);
-    };
-    const char* boostLabel = IsBoostDisabled() ? "BOOST DISABLED" : isStalled ? "BOOST STALLED"
-        : player.isBoosting ? "BOOSTING" : "BOOST";
-    meter(y + 9, boostLabel, boost, isStalled || boost < 0.25f ? Color{255, 167, 75, 255} : Color{100, 231, 255, 255});
-    meter(y + 54, "HULL", life, {255, 108, 126, 255});
+    constexpr int margin = 14;
+    const bool live = !game.pauseMenuOpen && !game.cardDraftOpen && !game.gameOver;
+    const float dt = live ? GetFrameTime() : 0.0f;
+    if (live) {
+        boostMotion.Update(!IsBoostDisabled() && (player.isBoosting || isStalled || boost < 0.999f), dt);
+        hullMotion.Update(fabsf(life - previousHull) > 0.0001f || life <= 0.35f, dt);
+        previousHull = life;
+    }
+    if (boostMotion.shown > 0.0f) {
+        constexpr int width = 220;
+        const float t = boostMotion.shown;
+        const int x = gameWidth - int((width + margin) * t * t * (3.0f - 2.0f * t));
+        const char* label = IsBoostDisabled() ? "BOOST DISABLED" : isStalled ? "BOOST STALLED"
+            : player.isBoosting ? "BOOSTING" : boost < 0.999f ? "RECHARGING" : "BOOST";
+        DrawSlidingMeter(x, (gameHeight - 48) / 2, width, label, boost,
+            isStalled || boost < 0.25f ? Color{255, 167, 75, 255} : Color{100, 231, 255, 255});
+    }
+    if (hullMotion.shown > 0.0f) {
+        constexpr int width = 256;
+        const float t = hullMotion.shown;
+        const int y = gameHeight - int((48 + margin) * t * t * (3.0f - 2.0f * t));
+        DrawSlidingMeter((gameWidth - width) / 2, y, width, life <= 0.35f ? "HULL CRITICAL" : "HULL", life,
+            {255, 108, 126, 255});
+    }
 
     if (asteroidsMode) {
         scoreDisplay.DrawWithGoals(score, time, GetAsteroidsCleared());

@@ -424,25 +424,50 @@ void DrawCardDraft() {
     DrawArcadeText(hint, gameWidth / 2 - ArcadeWidth(hint, 16) / 2, (int)(firstCard.y + firstCard.height + 36), 16, WHITE);
 }
 
+struct BuildHudSelection {
+    int indices[MAX_ACQUIRED_UPGRADES]{};
+    int visible = 0;
+    int hidden = 0;
+};
+
+static BuildHudSelection SelectBuildHudCards(const RunModifiers& mods) {
+    int legendaryCount = 0;
+    for (int i = 0; i < mods.acquiredCount; ++i) {
+        if (mods.acquired[i].rarity == UpgradeRarity::LEGENDARY) ++legendaryCount;
+    }
+    const int limit = legendaryCount > 4 ? legendaryCount : 4;
+    BuildHudSelection result;
+    for (int rarity = int(UpgradeRarity::LEGENDARY); rarity >= int(UpgradeRarity::COMMON); --rarity) {
+        for (int i = 0; i < mods.acquiredCount && result.visible < limit; ++i) {
+            if (int(mods.acquired[i].rarity) == rarity) result.indices[result.visible++] = i;
+        }
+    }
+    result.hidden = mods.acquiredCount - result.visible;
+    return result;
+}
+
 void DrawActiveBuildSummary(int x, int y) {
-    if (runMods.acquiredCount <= 0) return;
+    const BuildHudSelection build = SelectBuildHudCards(runMods);
+    if (!build.visible) return;
 
-    const char* label = "Build:";
-    DrawArcadeText(label, x, y + 6, 14, GRAY);
-
-    float iconSize = 28.0f;
-    float gap = 6.0f;
-    float startX = x + ArcadeWidth(label, 14) + 10.0f;
-
-    for (int i = 0; i < runMods.acquiredCount; i++) {
-        const AcquiredUpgrade& upgrade = runMods.acquired[i];
-        Color rarityColor = GetUpgradeRarityColor(upgrade.rarity);
-        float cx = startX + i * (iconSize + gap) + iconSize / 2.0f;
-        float cy = y + iconSize / 2.0f + 2.0f;
-
-        Rectangle badge = { cx - iconSize / 2.0f, cy - iconSize / 2.0f, iconSize, iconSize };
-        DrawRectangleRounded(badge, 0.2f, 4, (Color){ 20, 22, 32, 200 });
-        DrawRectangleRoundedLines(badge, 0.2f, 4, rarityColor);
-        DrawUpgradeIcon(upgrade.upgradeId, { cx, cy }, iconSize * 0.7f, rarityColor);
+    DrawArcadeText("Build:", x, y + 7, 14, LIGHTGRAY);
+    constexpr float iconSize = 30, step = 36;
+    constexpr int perRow = 8;
+    const float startX = x + ArcadeWidth("Build:", 14) + 10.0f;
+    const int badgeCount = build.visible + (build.hidden > 0 ? 1 : 0);
+    for (int i = 0; i < badgeCount; ++i) {
+        const bool overflow = i == build.visible;
+        const Color accent = overflow ? Color{157, 180, 217, 255}
+            : GetUpgradeRarityColor(runMods.acquired[build.indices[i]].rarity);
+        Rectangle badge = {startX + (i % perRow) * step, y + (i / perRow) * step, iconSize, iconSize};
+        DrawRectangleRounded(badge, 0.2f, 4, {20, 22, 32, 220});
+        DrawRectangleRoundedLines(badge, 0.2f, 4, accent);
+        const Vector2 centre = {badge.x + iconSize / 2, badge.y + iconSize / 2};
+        if (overflow) {
+            const char* text = TextFormat("+%d", build.hidden);
+            DrawArcadeText(text, int(centre.x) - ArcadeWidth(text, 13) / 2, int(badge.y) + 8, 13, accent);
+        } else {
+            DrawUpgradeIcon(runMods.acquired[build.indices[i]].upgradeId, centre, iconSize * 0.7f, accent);
+        }
     }
 }
