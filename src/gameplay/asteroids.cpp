@@ -89,11 +89,20 @@ void InitAsteroids() {
 }
 
 void SpawnAsteroidFromEdge() {
-    bool spawnLeft = GetRandomValue(0, 1);
-    Vector2 position = {
-        spawnLeft ? 0.0f : (float)gameWidth,
-        (float)GetRandomValue(0, gameHeight)
-    };
+    const bool spawnLeft = player.position.x >= gameWidth * 0.5f;
+    float spawnY = float(GetRandomValue(0, gameHeight));
+    // The horizontal edges are adjacent across the wrap seam. Near that seam,
+    // keep the new rock well away vertically too, even if the player wraps.
+    if (player.position.x < 220.0f || player.position.x > gameWidth - 220.0f) {
+        if (yWrapping) {
+            spawnY = fmodf(player.position.y + gameHeight + GetRandomValue(gameHeight / 4, 3 * gameHeight / 4), gameHeight);
+        } else {
+            spawnY = player.position.y < gameHeight * 0.5f
+                ? float(GetRandomValue(3 * gameHeight / 4, gameHeight))
+                : float(GetRandomValue(0, gameHeight / 4));
+        }
+    }
+    Vector2 position = {spawnLeft ? 0.0f : float(gameWidth), spawnY};
 
     float angleBase = spawnLeft ? 0.0f : 180.0f;
     float angleOffset = (float)GetRandomValue(-30, 30);
@@ -265,8 +274,8 @@ void AsteroidUpdate(Asteroid* asteroid, float deltaTime){
         if (asteroid->hitFlashTimer < 0.0f) asteroid->hitFlashTimer = 0.0f;
     }
     asteroid->position = WrapPosition(asteroid->position, gameWidth, gameHeight);
-    asteroid->position.x += asteroid->velocity.x * deltaTime;
-    asteroid->position.y += asteroid->velocity.y * deltaTime;
+    asteroid->position.x += asteroid->velocity.x * deltaTime * WORLD_TRAVEL_SPEED_SCALE;
+    asteroid->position.y += asteroid->velocity.y * deltaTime * WORLD_TRAVEL_SPEED_SCALE;
     asteroid->rotation += asteroid->rotationSpeed * deltaTime;
 }
 

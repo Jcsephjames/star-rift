@@ -66,6 +66,9 @@ extern int shipHighScores[MAX_SHIPS];
 extern float shipPlayTime[MAX_SHIPS];
 extern int shipKills[MAX_SHIPS];
 
+// Scale translation without changing steering, weapon timing or impact damage.
+inline constexpr float WORLD_TRAVEL_SPEED_SCALE = 0.90f;
+
 Vector2 WrapPosition(const Vector2& pos, float gameWidth, float gameHeight);
 
 #endif

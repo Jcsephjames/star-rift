@@ -82,7 +82,7 @@ void Player::Update(float deltaTime)
     isBoosting = !IsBoostDisabled() && BoostHeld() && ship.boostTimer > 0.0f && !ship.boostStaller;
     // Charge the same cooldown more slowly while braking, including when switching mid-shot.
     timeSinceLastShot += deltaTime * GetPrimaryFireRateScale(isBraking);
-    const float moveSpeed = GetEffectiveSpeed();
+    const float moveSpeed = GetEffectiveSpeed() * WORLD_TRAVEL_SPEED_SCALE;
     const float brakeFactor = 0.5f; // Hold S to move at 50% speed
     float speedMultiplier = isBraking ? brakeFactor : 1.0f;
     float effectiveCooldown = GetEffectiveShotCooldown();

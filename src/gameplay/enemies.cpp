@@ -709,8 +709,8 @@ static void MoveEnemy(Enemy* enemy, float desiredAngle, float deltaTime, float t
     enemy->thrustIntensity = fmaxf(enemy->thrustIntensity, 0.55f + 0.3f * thrustScale);
     enemy->thrustBoost = fmaxf(enemy->thrustBoost, thrustScale > 1.0f ? thrustScale : 1.0f);
 
-    enemy->position.x += cosf(rad) * thrust * turnPenalty * deltaTime;
-    enemy->position.y += sinf(rad) * thrust * turnPenalty * deltaTime;
+    enemy->position.x += cosf(rad) * thrust * turnPenalty * deltaTime * WORLD_TRAVEL_SPEED_SCALE;
+    enemy->position.y += sinf(rad) * thrust * turnPenalty * deltaTime * WORLD_TRAVEL_SPEED_SCALE;
 }
 
 static void MoveEnemyStraight(Enemy* enemy, float deltaTime, float thrustScale = 1.0f,
@@ -742,8 +742,8 @@ static void MoveEnemyStraight(Enemy* enemy, float deltaTime, float thrustScale =
     float thrust = enemy->ship.speed * 0.85f * thrustScale;
     enemy->thrustIntensity = fmaxf(enemy->thrustIntensity, 0.65f + 0.35f * thrustScale);
     enemy->thrustBoost = fmaxf(enemy->thrustBoost, thrustScale > 1.0f ? thrustScale : 1.0f);
-    enemy->position.x += cosf(rad) * thrust * deltaTime;
-    enemy->position.y += sinf(rad) * thrust * deltaTime;
+    enemy->position.x += cosf(rad) * thrust * deltaTime * WORLD_TRAVEL_SPEED_SCALE;
+    enemy->position.y += sinf(rad) * thrust * deltaTime * WORLD_TRAVEL_SPEED_SCALE;
 }
 
 static void UpdateReposition(Enemy* enemy, float deltaTime, float angleToPlayer) {
@@ -1012,8 +1012,8 @@ static void UpdateBossStationAI(Enemy* enemy, float deltaTime, float distance, f
     enemy->thrustIntensity = 0.2f;
     enemy->thrustBoost = 0.4f;
 
-    float driftX = sinf((float)GetTime() * 0.35f) * 18.0f;
-    float anchorY = gameHeight * 0.14f + sinf((float)GetTime() * 0.22f) * 6.0f;
+    float driftX = sinf((float)GetTime() * 0.35f * WORLD_TRAVEL_SPEED_SCALE) * 18.0f;
+    float anchorY = gameHeight * 0.14f + sinf((float)GetTime() * 0.22f * WORLD_TRAVEL_SPEED_SCALE) * 6.0f;
     enemy->position.x = gameWidth / 2.0f + driftX;
     enemy->position.y = anchorY;
     enemy->direction = angleToPlayer;
