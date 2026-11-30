@@ -1236,6 +1236,10 @@ static void CheckEnemyPlayerCollisions() {
         if (Vector2Distance(enemy.position, player.position) >= totalRadius) continue;
 
         Vector2 collisionNormal = Vector2Normalize(Vector2Subtract(player.position, enemy.position));
+        PlaytestContact contact{enemy.position.x, enemy.position.y, 0, 0, i};
+        contact.actualClosingSpeed = fmaxf(0.0f, -Vector2DotProduct(player.velocity, collisionNormal));
+        contact.gameApproachSpeed = playerApproach;
+        LogPlaytestEvent("contact", player.damageCooldown > 0.0f ? "ship_protected" : "ship_open", enemy.ship.name.c_str(), 0, 0, 0, 0, &contact);
         player.velocity = Vector2Add(player.velocity, Vector2Scale(collisionNormal, 40.0f));
 
         float tierMult = GetTierCollisionMultiplier(enemy.tier);
@@ -1255,11 +1259,13 @@ static void CheckEnemyPlayerCollisions() {
 
         if (enemy.collisionDamageCooldown <= 0.0f && playerApproach >= minRamSpeed) {
             float ramDamage = player.ship.ComputeMeleeDamage(playerApproach, 1.0f);
+            contact.baseRam = ramDamage;
             ramDamage = GetEffectiveOutgoingMeleeDamage(ramDamage);
             ramDamage *= enemy.ship.GetEnemyCollisionDamageMultiplier(
                 enemy.direction, enemy.position, player.position);
             if (ramDamage > 0.0f) {
-                LogPlaytestEvent("target_hit", "ram", enemy.ship.name.c_str(), ramDamage);
+                contact.outgoingRam = ramDamage;
+                LogPlaytestEvent("target_hit", "ram", enemy.ship.name.c_str(), ramDamage, 0, 0, 0, &contact);
                 enemy.health -= ramDamage;
                 enemy.hitFlashTimer = 0.15f;
                 enemy.collisionDamageCooldown = 0.8f;

@@ -334,6 +334,8 @@ int AddAsteroidAt(Vector2 position, Vector2 velocity, AsteroidSize size, float r
                 0.0f,
                 GetAsteroidHealth(size)
             );
+            const PlaytestContact spawn{position.x, position.y, velocity.x, velocity.y, i};
+            LogPlaytestEvent("asteroid_spawn", "", RockSize(size), 0, 0, 0, 0, &spawn);
             return i;
         }
     }
@@ -484,6 +486,9 @@ void CheckAsteroidPlayerCollisions(float deltaTime) {
             Vector2 collisionNormal = Vector2Normalize(Vector2Subtract(player.position, asteroid.position));
             float asteroidSpeed = Vector2Length(asteroid.velocity);
             float playerSpeed = Vector2Length(player.velocity);
+            const PlaytestContact contact{asteroid.position.x, asteroid.position.y, asteroid.velocity.x, asteroid.velocity.y, i,
+                fmaxf(0.0f, -Vector2DotProduct(Vector2Subtract(player.velocity, asteroid.velocity), collisionNormal))};
+            LogPlaytestEvent("contact", player.damageCooldown > 0.0f ? "rock_protected" : "rock_open", RockSize(asteroid.size), asteroid.age, 0, 0, 0, &contact);
             float pushStrength = asteroidSpeed * (asteroid.size + 1) * 0.1f;
 
             player.velocity = Vector2Add(player.velocity, Vector2Scale(collisionNormal, pushStrength * 0.25f));

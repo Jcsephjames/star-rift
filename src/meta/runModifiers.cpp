@@ -1,4 +1,5 @@
 #include "runModifiers.hpp"
+#include "playtestLog.hpp"
 #include "bombs.hpp"
 #include "effects.hpp"
 #include "player.hpp"
@@ -191,6 +192,7 @@ void ApplyRunUpgrade(int upgradeId, UpgradeRarity rarity) {
             const float before = player.life;
             player.life = GetEffectiveMaxHealth();
             SpawnHealingText(player.position, player.life - before);
+            LogPlaytestEvent("repair", "full_repair", "Full Repair", player.life - before);
             break;
         }
 

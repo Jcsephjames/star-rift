@@ -26,7 +26,8 @@ else
     echo "Building Star Rift (dev)..."
 fi
 
-g++ -std=c++17 ${DEV_FLAGS} main.cpp \
+BUILD_ID=$(git describe --always --dirty 2>/dev/null || printf unknown)
+g++ -std=c++17 ${DEV_FLAGS} "-DPLAYTEST_BUILD_ID=\"${BUILD_ID}\"" main.cpp \
     src/core/*.cpp src/ui/*.cpp src/gameplay/*.cpp src/meta/*.cpp \
     -Iheader/core -Iheader/ui -Iheader/gameplay -Iheader/meta \
     -I"${INCLUDE_DIR}" \
