@@ -1075,7 +1075,7 @@ void DamageEnemyWithBomb(Enemy& enemy, float damage) {
     enemy.health -= damage;
     enemy.hitFlashTimer = 0.15f;
     if (enemy.health <= 0.0f) {
-        SpawnFloatingText(enemy.position, "DESTROYED!", {255, 205, 110, 255});
+        SpawnFloatingText(enemy.position, "DESTROYED!", BOMB_GOLD);
         HandleEnemyDeath(enemy);
     }
 }

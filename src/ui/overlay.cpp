@@ -1,4 +1,5 @@
 #include "arcadeText.hpp"
+#include "bombs.hpp"
 #include "uiHelpers.hpp"
 #include "raylib.h"
 #include "overlay.hpp"
@@ -343,6 +344,7 @@ void ScrapDisplay::Draw(int scrap) const
         DrawRectangle(int(x) + 10, int(position.y + height), w, 3, {72, 61, 46, 255});
         DrawRectangle(int(x) + 10, int(position.y + height), int(w * fraction), 3, GOLD);
     }
+    DrawBombHud(x, position.y + height + (hasDraft ? 7 : 0) + 5, boxWidth, height);
 }
 
 void HealthBar::Draw(float lifebar) const

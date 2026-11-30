@@ -204,7 +204,7 @@ void DamageAsteroidWithBomb(int index, float damage) {
     const Vector2 position = asteroids[index].position;
     DamageAsteroidFromShip(index, damage);
     if (!asteroids[index].active) {
-        SpawnFloatingText(position, "DESTROYED!", {255, 205, 110, 255});
+        SpawnFloatingText(position, "DESTROYED!", BOMB_GOLD);
     }
 }
 

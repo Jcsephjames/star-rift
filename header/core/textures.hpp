@@ -22,6 +22,7 @@ extern Texture2D selection;
 enum class ShipStyle { Retro, Classic };
 extern ShipStyle shipStyle;
 Texture2D StyledShipTexture(Texture2D base);
+Texture2D StyledBombTexture();
 
 extern Texture2D playerBoltTexture;
 extern Texture2D enemyBoltTexture;

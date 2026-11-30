@@ -1,4 +1,6 @@
 #include "bombs.hpp"
+#include "arcadeText.hpp"
+#include "textures.hpp"
 #include "arcadeInput.hpp"
 #include "asteroids.hpp"
 #include "effects.hpp"
@@ -12,7 +14,7 @@
 namespace {
 constexpr float fuse = 2.0f, armTime = 0.25f, triggerRadius = 10.0f, blastRadius = 115.0f;
 constexpr float targetDamage = 40.0f, selfDamage = 20.0f;
-constexpr Color gold = {255, 205, 110, 255};
+constexpr Color gold = BOMB_GOLD;
 struct Bomb { Vector2 position; float age = 0; };
 std::vector<Bomb> bombs;
 std::vector<Vector2> pickups;
@@ -97,19 +99,36 @@ void UpdateBombs(float deltaTime) {
 
 void DrawBombs() {
     for (Vector2 position : pickups) {
-        DrawCircleV(position, 11, gold);
-        DrawText("B", int(position.x) - 4, int(position.y) - 7, 14, BLACK);
+        constexpr float size = 14.0f;
+        const float pulse = 0.75f + 0.25f * sinf(float(GetTime()) * 5.0f + position.x * 0.03f);
+        const Vector2 corners[] = {{position.x, position.y - size}, {position.x + size, position.y},
+                                   {position.x, position.y + size}, {position.x - size, position.y}};
+        DrawTriangle(corners[0], corners[3], corners[2], {49, 36, 16, 240});
+        DrawTriangle(corners[0], corners[2], corners[1], {49, 36, 16, 240});
+        for (int i = 0; i < 4; ++i) {
+            DrawLineEx(corners[i], corners[(i + 1) % 4], 2.0f, Fade(gold, pulse));
+            DrawCircleV(corners[i], 1.5f, Fade(gold, pulse));
+        }
+        DrawArcadeText("B", position.x - ArcadeWidth("B", 12) / 2.0f, position.y - 6, 12, gold);
     }
+    const Texture2D sprite = StyledBombTexture();
     for (const auto& bomb : bombs) {
         const float progress = std::min(bomb.age / fuse, 1.0f);
         const Color tint = ColorLerp(gold, RED, progress);
         DrawCircleLinesV(bomb.position, blastRadius, Fade(tint, 0.4f + progress * 0.45f));
-        DrawCircleV(bomb.position, triggerRadius, tint);
-        DrawRing(bomb.position, 12, 15, -90, -90 + progress * 360, 32, tint);
+        if (sprite.id) {
+            constexpr float spriteSize = 36.0f;
+            DrawTexturePro(sprite, {0, 0, float(sprite.width), float(sprite.height)},
+                           {bomb.position.x, bomb.position.y, spriteSize, spriteSize},
+                           {spriteSize / 2, spriteSize / 2}, 0, WHITE);
+        } else {
+            DrawPoly(bomb.position, 6, triggerRadius, 30, tint);
+        }
+        if (progress > 0.0f) DrawRing(bomb.position, 19, 21, -90, -90 + progress * 360, 32, tint);
     }
 }
 
-void DrawBombHud() {
-    const char* label = TextFormat("BOMBS %d/%d", ammo, capacity);
-    DrawText(label, 20, gameHeight - 38, 20, gold);
+void DrawBombHud(float x, float y, float width, float height) {
+    DrawRectangleRec({x, y, width, height}, {35, 35, 35, 150});
+    DrawArcadeText(TextFormat("Bombs: %d / %d", ammo, capacity), x + 10, y + 5, 20, gold);
 }

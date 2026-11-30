@@ -161,8 +161,6 @@ void Game::Draw() {
     DrawGameOverlay(player, player.life/ player.maxHealth, player.ship.boostTimer / player.ship.maxBoost, player.ship.boostStaller,
                     currentRun.score, currentRun.scrap, currentRun.time);
 
-    DrawBombHud();
-
     if (cardDraftOpen) {
         DrawCardDraft();
     } else if (pauseMenuOpen) {

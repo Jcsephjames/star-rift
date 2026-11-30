@@ -20,6 +20,13 @@ Texture2D selection;
 Texture2D playerBoltTexture;
 Texture2D enemyBoltTexture;
 ShipStyle shipStyle = ShipStyle::Retro;
+static Texture2D retroBomb, classicBomb;
+
+Texture2D StyledBombTexture() {
+    const bool retro = shipStyle == ShipStyle::Retro;
+    const auto preferred = retro ? retroBomb : classicBomb;
+    return preferred.id ? preferred : (retro ? classicBomb : retroBomb);
+}
 
 static struct ShipTexturePair {
     Texture2D* base;
@@ -67,6 +74,10 @@ void LoadAllTextures() {
         entry.alternative = LoadTexture(entry.baseIsRetro ? entry.classicPath : entry.retroPath);
     }
 
+    retroBomb = LoadTexture("texture/retro/bomb.png");
+    classicBomb = LoadTexture("texture/bomb-classic.png");
+    if (retroBomb.id) SetTextureFilter(retroBomb, TEXTURE_FILTER_POINT);
+    if (classicBomb.id) SetTextureFilter(classicBomb, TEXTURE_FILTER_BILINEAR);
     playerBoltTexture = LoadTexture("texture/laser-player.png");
     enemyBoltTexture = LoadTexture("texture/laser-enemy.png");
     starRift = LoadTexture("texture/StarRift.png");
@@ -109,6 +120,10 @@ void UnloadAllTextures() {
     UnloadTexture(shiptwo);
     UnloadTexture(deathStar);
 
+    if (retroBomb.id) UnloadTexture(retroBomb);
+    if (classicBomb.id) UnloadTexture(classicBomb);
+    retroBomb = {};
+    classicBomb = {};
     if (playerBoltTexture.id) UnloadTexture(playerBoltTexture);
     if (enemyBoltTexture.id) UnloadTexture(enemyBoltTexture);
     UnloadTexture(starRift);
