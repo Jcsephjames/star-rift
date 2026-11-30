@@ -71,7 +71,7 @@ static struct UpgradeDef {
     { 26, "Siege Lasers", "+30% laser dmg, -10% cooldown", UpgradeRarity::EPIC },
 
     // Legendaries
-    { UPGRADE_RANGE_HORIZON, "Horizon Emitter", "+50% laser range", UpgradeRarity::LEGENDARY },
+    { UPGRADE_RANGE_HORIZON, "Horizon Emitter", "+75% laser range, -10% laser damage", UpgradeRarity::LEGENDARY },
     { 27, "Juggernaut Protocol", "+100% collision dmg", UpgradeRarity::LEGENDARY },
     { 28, "Scrap Magnate", "+200% scrap, +100% pickup range", UpgradeRarity::LEGENDARY },
     { 29, "Fortress Hull", "+50% max hull", UpgradeRarity::LEGENDARY },

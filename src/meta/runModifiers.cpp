@@ -236,7 +236,8 @@ void ApplyRunUpgrade(int upgradeId, UpgradeRarity rarity) {
             runMods.laserRangeMult += 0.35f;
             break;
         case UPGRADE_RANGE_HORIZON:
-            runMods.laserRangeMult += 0.50f;
+            runMods.laserRangeMult += 0.75f;
+            runMods.laserDamagePenaltyMult *= 0.90f;
             break;
 
         case UPGRADE_BRAKE_BARRAGE:
