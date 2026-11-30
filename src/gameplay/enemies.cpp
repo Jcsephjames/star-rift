@@ -690,14 +690,16 @@ static void MoveEnemy(Enemy* enemy, float desiredAngle, float deltaTime, float t
     enemy->position.y += sinf(rad) * thrust * turnPenalty * deltaTime;
 }
 
-static void MoveEnemyStraight(Enemy* enemy, float deltaTime, float thrustScale = 1.0f) {
+static void MoveEnemyStraight(Enemy* enemy, float deltaTime, float thrustScale = 1.0f,
+                              bool lockHeading = false) {
     float heading = enemy->runHeading;
     float urgency = 0.0f;
     float adjustedHeading = heading;
     float avoidTurnSpeed = ASTEROID_AVOID_LOCKED_TURN_SPEED;
 
     int threatAsteroidIdx = -1;
-    if (ComputeAsteroidAvoidance(enemy, heading, &adjustedHeading, &urgency, &avoidTurnSpeed, &threatAsteroidIdx)) {
+    if (!lockHeading &&
+        ComputeAsteroidAvoidance(enemy, heading, &adjustedHeading, &urgency, &avoidTurnSpeed, &threatAsteroidIdx)) {
         float blend = fminf(urgency * 0.12f, ASTEROID_AVOID_LOCKED_MAX_BLEND);
         Vector2 runDir = AngleToForward(heading);
         Vector2 avoidDir = AngleToForward(adjustedHeading);
@@ -944,18 +946,9 @@ static void UpdateBossBladeAI(Enemy* enemy, float deltaTime, float distance, flo
     }
 
     if (enemy->commitTimer > 0.0f) {
-        enemy->commitTimer -= deltaTime;
-
-        float playerRad = (player.direction - 90.0f) * DEG2RAD;
-        Vector2 leadPos = {
-            player.position.x + cosf(playerRad) * player.speed * 0.15f,
-            player.position.y + sinf(playerRad) * player.speed * 0.15f
-        };
-        float chargeAngle = atan2f(leadPos.y - enemy->position.y, leadPos.x - enemy->position.x) * RAD2DEG + 90.0f;
-        chargeAngle = NormalizeAngle(chargeAngle);
-        enemy->runHeading = chargeAngle;
-        MoveEnemyStraight(enemy, deltaTime, 1.4f);
-
+        const float dashStep = fminf(deltaTime, enemy->commitTimer);
+        enemy->commitTimer -= dashStep;
+        MoveEnemyStraight(enemy, dashStep, 1.0f, /*lockHeading=*/true);
         float aimDiff = fabsf(AngleDifference(enemy->direction, angleToPlayer));
         if (distance < 190.0f && aimDiff < 36.0f &&
             enemy->timeSinceLastShot >= enemy->ship.shotCooldown * 0.85f) {
@@ -969,7 +962,7 @@ static void UpdateBossBladeAI(Enemy* enemy, float deltaTime, float distance, flo
     }
 
     float desiredAngle = angleToPlayer;
-    float thrustScale = 1.1f;
+    float thrustScale = 0.85f;
     if (distance > 260.0f) {
         float playerRad = (player.direction - 90.0f) * DEG2RAD;
         Vector2 leadPos = {
@@ -985,9 +978,9 @@ static void UpdateBossBladeAI(Enemy* enemy, float deltaTime, float distance, flo
     MoveEnemy(enemy, desiredAngle, deltaTime, thrustScale);
 
     float aimDiff = fabsf(AngleDifference(enemy->direction, angleToPlayer));
-    if (distance < 230.0f && aimDiff < 28.0f) {
-        enemy->commitTimer = 2.8f + (float)GetRandomValue(0, 8) / 10.0f;
-        enemy->runHeading = enemy->direction;
+    if (distance < 180.0f && aimDiff < 28.0f) {
+        enemy->commitTimer = 0.85f;
+        enemy->runHeading = angleToPlayer;
     }
 }
 
