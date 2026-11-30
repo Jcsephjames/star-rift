@@ -1,5 +1,6 @@
 #pragma once
 #include <raylib.h>
+#include <cmath>
 
 inline int ArcadePad() {
     for (int pad = 0; pad < 4; ++pad) if (IsGamepadAvailable(pad)) return pad;
@@ -19,6 +20,34 @@ inline bool PausePressed() { return IsKeyPressed(KEY_P) || PadPressed(GAMEPAD_BU
 inline float PadAxis(int axis) {
     const int pad = ArcadePad();
     return pad < 0 ? 0.0f : GetGamepadAxisMovement(pad, axis);
+}
+// Sample once per frame, even in flight, so holding the stick into a menu
+// does not move its selection until the stick has been released.
+inline int menuStickPress = GAMEPAD_BUTTON_UNKNOWN;
+inline void UpdateMenuStick() {
+    static bool armed = false;
+    static int previousPad = -1;
+    menuStickPress = GAMEPAD_BUTTON_UNKNOWN;
+    const int pad = ArcadePad();
+    if (pad != previousPad) {
+        armed = false;
+        previousPad = pad;
+    }
+    if (pad < 0) return;
+
+    const float x = GetGamepadAxisMovement(pad, GAMEPAD_AXIS_LEFT_X);
+    const float y = GetGamepadAxisMovement(pad, GAMEPAD_AXIS_LEFT_Y);
+    const float ax = std::fabs(x);
+    const float ay = std::fabs(y);
+    if (ax < 0.30f && ay < 0.30f) armed = true;
+    if (!armed || (ax < 0.60f && ay < 0.60f)) return;
+
+    armed = false;
+    if (ax >= ay) menuStickPress = x < 0 ? GAMEPAD_BUTTON_LEFT_FACE_LEFT : GAMEPAD_BUTTON_LEFT_FACE_RIGHT;
+    else menuStickPress = y < 0 ? GAMEPAD_BUTTON_LEFT_FACE_UP : GAMEPAD_BUTTON_LEFT_FACE_DOWN;
+}
+inline bool PadNavPressed(int direction) {
+    return PadPressed(direction) || menuStickPress == direction;
 }
 inline bool BoostHeld() { return IsKeyDown(KEY_LEFT_SHIFT) || PadAxis(GAMEPAD_AXIS_RIGHT_Y) < -0.35f; }
 inline bool BrakeHeld() { return IsKeyDown(KEY_S) || PadAxis(GAMEPAD_AXIS_RIGHT_Y) > 0.35f; }

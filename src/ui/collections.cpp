@@ -11,11 +11,11 @@
 Collections::Collections() : selectedShipIndex(0) {}
 
 void Collections::Update() {
-    if ((IsKeyPressed(KEY_LEFT) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT)) || IsKeyPressed(KEY_A)) {
+    if ((IsKeyPressed(KEY_LEFT) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT)) || IsKeyPressed(KEY_A)) {
         selectedShipIndex--;
         if (selectedShipIndex < 0) selectedShipIndex = MAX_SHIPS - 1;
     }
-    if ((IsKeyPressed(KEY_RIGHT) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) || IsKeyPressed(KEY_D)) {
+    if ((IsKeyPressed(KEY_RIGHT) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) || IsKeyPressed(KEY_D)) {
         selectedShipIndex++;
         if (selectedShipIndex >= MAX_SHIPS) selectedShipIndex = 0;
     }

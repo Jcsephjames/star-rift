@@ -16,6 +16,7 @@ void Laser::Draw() const {
     const Rectangle dest = {position.x, position.y, size.x, size.y};
     const Vector2 origin = {size.x / 2, size.y / 2};
     const float angle = atan2f(direction.y, direction.x) * RAD2DEG - 90.0f;
-    if (bolt.id) DrawTexturePro(bolt, {0, 0, float(bolt.width), float(bolt.height)}, dest, origin, angle, WHITE);
-    else DrawRectanglePro(dest, origin, angle, color);
+    const float opacity = FadeOpacity();
+    if (bolt.id) DrawTexturePro(bolt, {0, 0, float(bolt.width), float(bolt.height)}, dest, origin, angle, Fade(WHITE, opacity));
+    else DrawRectanglePro(dest, origin, angle, Fade(color, opacity));
 }

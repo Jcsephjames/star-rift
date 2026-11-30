@@ -64,26 +64,26 @@ void ShipSelection::InitShips() {
 }
 
 void ShipSelection::Update() {
-    if ((IsKeyPressed(KEY_LEFT) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT)) || IsKeyPressed(KEY_A)) {
+    if ((IsKeyPressed(KEY_LEFT) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT)) || IsKeyPressed(KEY_A)) {
         targetShipIndex--;
         if (targetShipIndex < 0) targetShipIndex = MAX_SHIPS - 1;
         shipSelection = targetShipIndex;
         PlaySfx(SfxId::MENU_NAVIGATE);
     }
-    if ((IsKeyPressed(KEY_RIGHT) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) || IsKeyPressed(KEY_D)) {
+    if ((IsKeyPressed(KEY_RIGHT) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) || IsKeyPressed(KEY_D)) {
         targetShipIndex++;
         if (targetShipIndex >= MAX_SHIPS) targetShipIndex = 0;
         shipSelection = targetShipIndex;
         PlaySfx(SfxId::MENU_NAVIGATE);
     }
-    if ((IsKeyPressed(KEY_UP) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_UP)) || IsKeyPressed(KEY_W)) {
+    if ((IsKeyPressed(KEY_UP) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_UP)) || IsKeyPressed(KEY_W)) {
         if (difficultySelection < RIFT_DIFFICULTY_COUNT - 1) {
             difficultySelection++;
             runDifficulty = GetDifficulty();
             PlaySfx(SfxId::MENU_NAVIGATE);
         }
     }
-    if ((IsKeyPressed(KEY_DOWN) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || IsKeyPressed(KEY_S)) {
+    if ((IsKeyPressed(KEY_DOWN) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || IsKeyPressed(KEY_S)) {
         if (difficultySelection > 0) {
             difficultySelection--;
             runDifficulty = GetDifficulty();

@@ -101,7 +101,7 @@ inline void DrawControlsOverlay(const char* dismissText = "Press C to close") {
         drawLine("Start", "Pause / resume");
         drawSeparator();
         drawSection("Menus, Drafts & Run Summary");
-        drawLine("D-pad", "Navigate / browse cards");
+        drawLine("Left stick / D-pad", "Navigate / browse cards");
         drawLine("A", "Confirm / choose / continue endless");
         drawLine("B", "Back / return to menu");
         drawLine("X", "Restart after a run");

@@ -338,11 +338,11 @@ static void ConfirmDraftSelection() {
 void UpdateCardDraft() {
     if (!draftOpen) return;
 
-    if ((IsKeyPressed(KEY_LEFT) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT)) || IsKeyPressed(KEY_A)) {
+    if ((IsKeyPressed(KEY_LEFT) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT)) || IsKeyPressed(KEY_A)) {
         draftSelection--;
         if (draftSelection < 0) draftSelection = CARD_DRAFT_COUNT - 1;
     }
-    if ((IsKeyPressed(KEY_RIGHT) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) || IsKeyPressed(KEY_D)) {
+    if ((IsKeyPressed(KEY_RIGHT) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) || IsKeyPressed(KEY_D)) {
         draftSelection++;
         if (draftSelection >= CARD_DRAFT_COUNT) draftSelection = 0;
     }
@@ -422,7 +422,7 @@ void DrawCardDraft() {
         DrawArcadeText(keyHint, (int)(rect.x + rect.width - 24), (int)(rect.y + rect.height - 28), 16, LIGHTGRAY);
     }
 
-    const char* hint = ArcadePad() >= 0 ? "D-pad: Browse    |    A: Choose"
+    const char* hint = ArcadePad() >= 0 ? "Stick / D-pad: Browse    |    A: Choose"
         : "Click a card   |   A / D to browse   |   Enter or 1–4 to choose";
     Rectangle firstCard = GetDraftCardRect(0);
     DrawArcadeText(hint, gameWidth / 2 - ArcadeWidth(hint, 16) / 2, (int)(firstCard.y + firstCard.height + 36), 16, WHITE);

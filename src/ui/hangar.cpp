@@ -18,10 +18,10 @@ void Hangar::Update() {
     const int old = selectedItem;
     const int rowStart = selectedItem / ITEMS_PER_ROW * ITEMS_PER_ROW;
     const int rowEnd = std::min(rowStart + ITEMS_PER_ROW, int(META_ITEM_COUNT));
-    if (PadPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT)) selectedItem = std::max(rowStart, selectedItem - 1);
-    if (PadPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) selectedItem = std::min(rowEnd - 1, selectedItem + 1);
-    if (PadPressed(GAMEPAD_BUTTON_LEFT_FACE_UP) && selectedItem >= ITEMS_PER_ROW) selectedItem -= ITEMS_PER_ROW;
-    if (PadPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN) && rowEnd < META_ITEM_COUNT)
+    if (PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT)) selectedItem = std::max(rowStart, selectedItem - 1);
+    if (PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) selectedItem = std::min(rowEnd - 1, selectedItem + 1);
+    if (PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_UP) && selectedItem >= ITEMS_PER_ROW) selectedItem -= ITEMS_PER_ROW;
+    if (PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN) && rowEnd < META_ITEM_COUNT)
         selectedItem = std::min(int(META_ITEM_COUNT) - 1, selectedItem + ITEMS_PER_ROW);
     if (old != selectedItem) PlaySfx(SfxId::MENU_NAVIGATE);
 
@@ -88,7 +88,7 @@ void Hangar::Draw() const {
 
     char hint[96];
     const bool gamepad = ArcadePad() >= 0;
-    if (gamepad) snprintf(hint, sizeof(hint), "D-pad: Browse  |  A: Buy / Toggle  |  B: Menu");
+    if (gamepad) snprintf(hint, sizeof(hint), "Stick / D-pad: Browse  |  A: Buy / Toggle  |  B: Menu");
     else snprintf(hint, sizeof(hint), "1-%d: Buy / Toggle  |  Backspace: Menu", META_ITEM_COUNT);
     DrawArcadeText(hint, (int)panelX + panelWidth / 2 - ArcadeWidth(hint, 14) / 2, (int)panelY + 22, 14, LIGHTGRAY);
 

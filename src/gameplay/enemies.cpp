@@ -164,6 +164,7 @@ struct PendingEnemySpawn {
     bool active;
     bool isBossSpawn;
     bool spawnAtTopCenter;
+    bool hasEscort;
     float timer;
     float warningDuration;
     bool spawnLeft;
@@ -175,6 +176,7 @@ struct PendingEnemySpawn {
 };
 
 static PendingEnemySpawn pendingSpawn = { false };
+static bool nextBossSpawnHasEscort = false;
 
 static bool IsBossTier(EnemyTier tier) {
     return tier == EnemyTier::FALCON || tier == EnemyTier::DEATH_STAR;
@@ -255,7 +257,10 @@ static int GetActiveEnemyCap() {
     if (waveBonus > 4) waveBonus = 4;
 
     int cap = baseCap + waveBonus + GetDifficultyEnemyCapBonus();
-    if (IsBossEncounter()) return (currentWave == DEATH_STAR_WAVE ? 20 : 16) + GetDifficultyEnemyCapBonus();
+    if (IsBossEncounter()) {
+        const int bossCap = (currentWave == DEATH_STAR_WAVE ? 20 : 16) + GetDifficultyEnemyCapBonus();
+        return (3 * bossCap + 2) / 4;
+    }
     return cap < LATE_GAME_ENEMY_CAP ? cap : LATE_GAME_ENEMY_CAP;
 }
 
@@ -347,8 +352,12 @@ static void BeginPendingSpawn(bool isBoss) {
     float angleBase = spawnLeft ? 0.0f : 180.0f;
 
     SpawnChoice choice = isBoss ? GetBossSpawnChoice() : PickOpposingShip();
+    const bool bossReinforcement = !isBoss && IsBossEncounter();
+    const bool hasEscort = bossReinforcement && nextBossSpawnHasEscort;
+    if (isBoss) nextBossSpawnHasEscort = false;
+    if (bossReinforcement) nextBossSpawnHasEscort = !nextBossSpawnHasEscort;
     float warningDuration = isBoss ? BOSS_SPAWN_WARNING_DURATION
-        : (IsBossEncounter() ? 0.85f : SPAWN_WARNING_DURATION);
+        : (bossReinforcement ? 0.85f : SPAWN_WARNING_DURATION);
     float spawnY = isBoss
         ? gameHeight * 0.5f
         : (float)GetRandomValue(80, gameHeight - 80);
@@ -357,6 +366,7 @@ static void BeginPendingSpawn(bool isBoss) {
         .active = true,
         .isBossSpawn = isBoss,
         .spawnAtTopCenter = false,
+        .hasEscort = hasEscort,
         .timer = warningDuration,
         .warningDuration = warningDuration,
         .spawnLeft = spawnLeft,
@@ -371,12 +381,14 @@ static void BeginPendingSpawn(bool isBoss) {
 static void BeginDeathStarPendingSpawn() {
     deathStarSpawnQueued = false;
     deathStarSpawnedThisGame = true;
+    nextBossSpawnHasEscort = false;
 
     SpawnChoice choice = GetDeathStarSpawnChoice();
     pendingSpawn = {
         .active = true,
         .isBossSpawn = true,
         .spawnAtTopCenter = true,
+        .hasEscort = false,
         .timer = DEATH_STAR_SPAWN_WARNING_DURATION,
         .warningDuration = DEATH_STAR_SPAWN_WARNING_DURATION,
         .spawnLeft = false,
@@ -413,7 +425,7 @@ static void CompletePendingSpawn() {
         pendingSpawn.direction,
         pendingSpawn.breakDirection
     );
-    if (!pendingSpawn.isBossSpawn && IsBossEncounter() && CountActiveEnemies() < GetActiveEnemyCap()) {
+    if (pendingSpawn.hasEscort && IsBossEncounter() && CountActiveEnemies() < GetActiveEnemyCap()) {
         SpawnChoice escort = PickOpposingShip();
         const bool left = !pendingSpawn.spawnLeft;
         SpawnEnemyAt(escort, PickPlaystyle(escort.tier),
@@ -1298,7 +1310,7 @@ static void DrawSpawnWarning() {
         DrawSpawnPortal(edgeX, pendingSpawn.spawnY, pendingSpawn.spawnLeft, progress, pulse);
     }
 
-    if (!pendingSpawn.isBossSpawn && IsBossEncounter() && CountActiveEnemies() + 1 < GetActiveEnemyCap()) {
+    if (pendingSpawn.hasEscort && IsBossEncounter() && CountActiveEnemies() + 1 < GetActiveEnemyCap()) {
         const bool left = !pendingSpawn.spawnLeft;
         DrawSpawnPortal(left ? 0.0f : float(gameWidth), EscortSpawnY(pendingSpawn.spawnY), left, progress, pulse);
     }

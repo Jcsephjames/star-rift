@@ -20,11 +20,11 @@ void RunHistoryScreen::FormatPlayTime(float seconds, char* buffer, size_t buffer
 }
 
 void RunHistoryScreen::Update() {
-    if (IsKeyPressed(KEY_A) || (IsKeyPressed(KEY_LEFT) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT))) {
+    if (IsKeyPressed(KEY_A) || (IsKeyPressed(KEY_LEFT) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT))) {
         activeTab = RunHistoryMode::RIFT;
         selectedIndex = 0;
     }
-    if (IsKeyPressed(KEY_D) || (IsKeyPressed(KEY_RIGHT) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT))) {
+    if (IsKeyPressed(KEY_D) || (IsKeyPressed(KEY_RIGHT) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT))) {
         activeTab = RunHistoryMode::ASTEROIDS;
         selectedIndex = 0;
     }
@@ -36,11 +36,11 @@ void RunHistoryScreen::Update() {
         selectedIndex = count - 1;
     }
 
-    if (IsKeyPressed(KEY_S) || (IsKeyPressed(KEY_DOWN) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN))) {
+    if (IsKeyPressed(KEY_S) || (IsKeyPressed(KEY_DOWN) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN))) {
         selectedIndex++;
         if (selectedIndex >= count) selectedIndex = 0;
     }
-    if (IsKeyPressed(KEY_W) || (IsKeyPressed(KEY_UP) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_UP))) {
+    if (IsKeyPressed(KEY_W) || (IsKeyPressed(KEY_UP) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_UP))) {
         selectedIndex--;
         if (selectedIndex < 0) selectedIndex = count - 1;
     }

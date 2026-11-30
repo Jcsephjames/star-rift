@@ -37,6 +37,12 @@ class Laser {
             return true;
         }
     
+        float FadeOpacity() const {
+            constexpr float fadeDistance = 40.0f;
+            const float t = std::min(rangeRemaining / fadeDistance, 1.0f);
+            return t * t * (3.0f - 2.0f * t);
+        }
+
         void Draw() const;
         bool IsOffScreen() const;
     };

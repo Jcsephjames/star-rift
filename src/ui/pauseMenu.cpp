@@ -37,12 +37,12 @@ void UpdatePauseMenu() {
         return;
     }
 
-    if (IsKeyPressed(KEY_S) || (IsKeyPressed(KEY_DOWN) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN))) {
+    if (IsKeyPressed(KEY_S) || (IsKeyPressed(KEY_DOWN) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN))) {
         pauseSelection++;
         if (pauseSelection >= PAUSE_OPTION_COUNT) pauseSelection = 0;
         PlaySfx(SfxId::MENU_NAVIGATE);
     }
-    if (IsKeyPressed(KEY_W) || (IsKeyPressed(KEY_UP) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_UP))) {
+    if (IsKeyPressed(KEY_W) || (IsKeyPressed(KEY_UP) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_UP))) {
         pauseSelection--;
         if (pauseSelection < 0) pauseSelection = PAUSE_OPTION_COUNT - 1;
         PlaySfx(SfxId::MENU_NAVIGATE);
@@ -101,7 +101,7 @@ void DrawPauseMenu() {
                  optionStartY + i * optionSpacing, optionSize, color);
     }
 
-    const char* hint = ArcadePad() >= 0 ? "D-pad: Navigate  |  A: Select  |  Start / B: Resume"
+    const char* hint = ArcadePad() >= 0 ? "Stick / D-pad: Navigate  |  A: Select  |  Start / B: Resume"
         : "W/S to navigate  |  ENTER to select  |  P to resume";
     const int hintSize = 14;
     DrawText(hint, panelX + panelWidth / 2 - MeasureText(hint, hintSize) / 2,

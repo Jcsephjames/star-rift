@@ -60,16 +60,16 @@ class Settings {
                 SaveGameData();
             }
 
-            if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN)) {
+            if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN)) {
                 MoveSelection(1);
             }
-            if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_UP)) {
+            if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_UP)) {
                 MoveSelection(-1);
             }
             const bool left = IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)
-                || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT);
+                || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT);
             const bool right = IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)
-                || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT);
+                || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT);
             if (left || right) {
                 switch (settingsSelection)
                 {

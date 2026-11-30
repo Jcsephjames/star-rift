@@ -17,14 +17,14 @@ void MainMenu::Update() {
         return;
     }
 
-    if ((IsKeyPressed(KEY_S) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN))) {
+    if ((IsKeyPressed(KEY_S) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN))) {
         menuSelection++;
         if (menuSelection > menuOptions) {
             menuSelection = 0; // Loop back to the first option
         }
         PlaySfx(SfxId::MENU_NAVIGATE);
     }
-    if ((IsKeyPressed(KEY_W) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_UP))) {
+    if ((IsKeyPressed(KEY_W) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_UP))) {
         menuSelection--;
         if (menuSelection < 0) {
             menuSelection = menuOptions; // Loop back to the last option

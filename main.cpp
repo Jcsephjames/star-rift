@@ -74,6 +74,7 @@ int main(int argc, char* argv[]) {
 
     // Main Game Loop
     while (!WindowShouldClose()) {
+        UpdateMenuStick();
         if (IsKeyPressed(KEY_F11)) ToggleBorderlessWindowed();
         const int width = std::max(1, GetScreenWidth());
         const int height = std::max(1, GetScreenHeight());
