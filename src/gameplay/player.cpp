@@ -22,6 +22,7 @@ void Player::InitPlayer()
 {
     position = {gameWidth / 2.0f, gameHeight / 2.0f};
     direction = 0.0f;
+    travelVelocity = {};
     player.maxHealth = GetEffectiveMaxHealth();
     life = player.maxHealth;
 
@@ -96,14 +97,11 @@ void Player::Update(float deltaTime)
         ship.boostTimer -= 60.0f * deltaTime;
     }
 
-    if (isBoosting) {
-        ship.boostTimer -= 120.0f * deltaTime;
-        position.x += cosf(rad) * moveSpeed * boost * speedMultiplier * deltaTime;
-        position.y += sinf(rad) * moveSpeed * boost * speedMultiplier * deltaTime;
-    } else {
-        position.x += cosf(rad) * moveSpeed * speedMultiplier * deltaTime;
-        position.y += sinf(rad) * moveSpeed * speedMultiplier * deltaTime;
-    }
+    if (isBoosting) ship.boostTimer -= 120.0f * deltaTime;
+    const float travelSpeed = moveSpeed * speedMultiplier * (isBoosting ? boost : 1.0f);
+    travelVelocity = {cosf(rad) * travelSpeed, sinf(rad) * travelSpeed};
+    position.x += travelVelocity.x * deltaTime;
+    position.y += travelVelocity.y * deltaTime;
 
     ship.TryAutoFire(timeSinceLastShot, effectiveCooldown, position, direction, shotSpeed, GetEffectiveDamage(), GetEffectiveLaserRange());
 

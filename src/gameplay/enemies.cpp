@@ -67,7 +67,7 @@ static const float REPOSITION_DURATION = 2.0f;
 static const float FIRING_RUN_DURATION = 3.5f;
 static const float PURSUE_DURATION = 3.0f;
 static constexpr float GetRiftWaveDuration(int wave) {
-    return wave <= 5 ? 15.0f : wave <= 10 ? 25.0f : 35.0f;
+    return wave <= 5 ? 15.0f : wave <= 10 ? 25.0f : wave <= DEATH_STAR_WAVE ? 30.0f : 35.0f;
 }
 static constexpr float NON_RIFT_WAVE_INTERVAL = 40.0f;
 static const int ASTEROID_FIELD_ROLL_CHANCE = 15;
@@ -1213,11 +1213,9 @@ static float GetTierCollisionMultiplier(EnemyTier tier) {
     }
 }
 
-static float GetPlayerApproachSpeed() {
-    float moveSpeed = player.speed;
-    if (player.isBoosting) moveSpeed *= player.boost;
-    else if (player.isBraking) moveSpeed *= 0.5f;
-    return fmaxf(moveSpeed, Vector2Length(player.velocity));
+// Use the player's own travel into the contact, not nominal speed or knockback.
+static float GetRamImpactSpeed(Vector2 travel, Vector2 outwardNormal) {
+    return fmaxf(0.0f, -Vector2DotProduct(travel, outwardNormal));
 }
 
 static float GetEnemyApproachSpeed(const Enemy& enemy) {
@@ -1226,7 +1224,7 @@ static float GetEnemyApproachSpeed(const Enemy& enemy) {
 
 static void CheckEnemyPlayerCollisions() {
     const float minRamSpeed = 35.0f;
-    float playerApproach = GetPlayerApproachSpeed();
+    const float travelSpeed = Vector2Length(player.travelVelocity);
 
     for (int i = 0; i < MAX_ENEMIES; i++) {
         Enemy& enemy = enemies[i];
@@ -1237,7 +1235,8 @@ static void CheckEnemyPlayerCollisions() {
 
         Vector2 collisionNormal = Vector2Normalize(Vector2Subtract(player.position, enemy.position));
         PlaytestContact contact{enemy.position.x, enemy.position.y, 0, 0, i};
-        contact.actualClosingSpeed = fmaxf(0.0f, -Vector2DotProduct(player.velocity, collisionNormal));
+        const float playerApproach = GetRamImpactSpeed(player.travelVelocity, collisionNormal);
+        contact.actualClosingSpeed = playerApproach;
         contact.gameApproachSpeed = playerApproach;
         LogPlaytestEvent("contact", player.damageCooldown > 0.0f ? "ship_protected" : "ship_open", enemy.ship.name.c_str(), 0, 0, 0, 0, &contact);
         player.velocity = Vector2Add(player.velocity, Vector2Scale(collisionNormal, 40.0f));
@@ -1259,6 +1258,8 @@ static void CheckEnemyPlayerCollisions() {
 
         if (enemy.collisionDamageCooldown <= 0.0f && playerApproach >= minRamSpeed) {
             float ramDamage = player.ship.ComputeMeleeDamage(playerApproach, 1.0f);
+            // Scale the flat damage component too, so a scrape cannot hit like a head-on ram.
+            ramDamage *= Clamp(playerApproach / travelSpeed, 0.0f, 1.0f);
             contact.baseRam = ramDamage;
             ramDamage = GetEffectiveOutgoingMeleeDamage(ramDamage);
             ramDamage *= enemy.ship.GetEnemyCollisionDamageMultiplier(

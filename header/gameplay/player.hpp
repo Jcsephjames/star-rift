@@ -10,6 +10,7 @@ class Player {
     public:
         Vector2 position;
         Vector2 velocity;
+        Vector2 travelVelocity{}; // Actual propulsion, separate from collision impulses.
         float direction; // in degrees or radians
         int starshipType;
         Texture2D texture;

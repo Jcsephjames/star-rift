@@ -487,7 +487,7 @@ void CheckAsteroidPlayerCollisions(float deltaTime) {
             float asteroidSpeed = Vector2Length(asteroid.velocity);
             float playerSpeed = Vector2Length(player.velocity);
             const PlaytestContact contact{asteroid.position.x, asteroid.position.y, asteroid.velocity.x, asteroid.velocity.y, i,
-                fmaxf(0.0f, -Vector2DotProduct(Vector2Subtract(player.velocity, asteroid.velocity), collisionNormal))};
+                fmaxf(0.0f, -Vector2DotProduct(Vector2Subtract(player.travelVelocity, asteroid.velocity), collisionNormal))};
             LogPlaytestEvent("contact", player.damageCooldown > 0.0f ? "rock_protected" : "rock_open", RockSize(asteroid.size), asteroid.age, 0, 0, 0, &contact);
             float pushStrength = asteroidSpeed * (asteroid.size + 1) * 0.1f;
 

@@ -58,7 +58,7 @@ void LogPlaytestEvent(const char* event, const char* kind, const char* subject, 
             << ',' << currentRun.score << ',' << currentRun.scrap << ",2,";
     Field(PLAYTEST_BUILD_ID);
     logFile << ',' << player.position.x << ',' << player.position.y
-            << ',' << player.velocity.x << ',' << player.velocity.y << ',' << player.direction
+            << ',' << player.travelVelocity.x << ',' << player.travelVelocity.y << ',' << player.direction
             << ',' << player.damageCooldown;
     if (contact) {
         logFile << ',' << contact->x << ',' << contact->y << ',' << contact->vx << ',' << contact->vy
