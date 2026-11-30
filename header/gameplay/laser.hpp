@@ -26,19 +26,7 @@ class Laser {
             position.y += direction.y * speed * delta;
         }
     
-        void Draw() const {
-            Rectangle destRec = {
-                position.x - size.x / 2,
-                position.y - size.y / 2,
-                size.x,
-                size.y
-            };
-            Vector2 origin = { size.x / 2, size.y / 2};
-            float rotationDegrees = atan2f(direction.y, direction.x) * RAD2DEG - 90.0f;
-        
-            DrawRectanglePro(destRec, origin, rotationDegrees, color);
-        }
-    
+        void Draw() const;
         bool IsOffScreen() const;
     };
     

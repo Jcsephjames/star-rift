@@ -17,6 +17,8 @@ Texture2D starRift;
 Texture2D collections;
 Texture2D settings;
 Texture2D selection;
+Texture2D playerBoltTexture;
+Texture2D enemyBoltTexture;
 ShipStyle shipStyle = ShipStyle::Retro;
 
 static struct ShipTexturePair {
@@ -65,6 +67,8 @@ void LoadAllTextures() {
         entry.alternative = LoadTexture(entry.baseIsRetro ? entry.classicPath : entry.retroPath);
     }
 
+    playerBoltTexture = LoadTexture("texture/laser-player.png");
+    enemyBoltTexture = LoadTexture("texture/laser-enemy.png");
     starRift = LoadTexture("texture/StarRift.png");
     collections = LoadTexture("texture/Collections300.png");
     settings = LoadTexture("texture/Settings300.png");
@@ -105,6 +109,8 @@ void UnloadAllTextures() {
     UnloadTexture(shiptwo);
     UnloadTexture(deathStar);
 
+    if (playerBoltTexture.id) UnloadTexture(playerBoltTexture);
+    if (enemyBoltTexture.id) UnloadTexture(enemyBoltTexture);
     UnloadTexture(starRift);
     UnloadTexture(collections);
     UnloadTexture(settings);

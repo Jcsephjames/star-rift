@@ -467,10 +467,14 @@ void DrawGameOverlay(const Player& player, float life, float boost, bool isStall
         DrawSlidingMeter({x, (gameHeight - height) / 2.0f, width, height}, boost,
             isStalled || boost < 0.25f ? Color{255, 167, 75, 255} : Color{100, 231, 255, 255}, true);
     }
-    if (hullMotion.shown > 0.0f) {
-        constexpr int width = 300, height = 46;
+    {
+        constexpr int fullWidth = 300;
+        constexpr float height = 46.0f * 0.75f;
         const float t = hullMotion.shown;
-        const float y = gameHeight - (height + margin) * t * t * (3.0f - 2.0f * t);
+        const float eased = t * t * (3.0f - 2.0f * t);
+        const float compactWidth = ArcadeWidth(TextFormat("%d%%", int(roundf(fminf(1.0f, fmaxf(0.0f, life)) * 100))), 20) + 20.0f;
+        const float width = compactWidth + (fullWidth - compactWidth) * eased;
+        const float y = gameHeight - height - margin;
         DrawSlidingMeter({(gameWidth - width) / 2.0f, y, width, height}, life, {229, 74, 105, 255}, false);
     }
 

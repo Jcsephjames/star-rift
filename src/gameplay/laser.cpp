@@ -8,3 +8,14 @@ bool Laser::IsOffScreen() const {
     return position.x < 0 || position.x > screenWidth ||
            position.y < 0 || position.y > screenHeight;
 }
+
+#include "textures.hpp"
+
+void Laser::Draw() const {
+    const Texture2D bolt = fromEnemy ? enemyBoltTexture : playerBoltTexture;
+    const Rectangle dest = {position.x, position.y, size.x, size.y};
+    const Vector2 origin = {size.x / 2, size.y / 2};
+    const float angle = atan2f(direction.y, direction.x) * RAD2DEG - 90.0f;
+    if (bolt.id) DrawTexturePro(bolt, {0, 0, float(bolt.width), float(bolt.height)}, dest, origin, angle, WHITE);
+    else DrawRectanglePro(dest, origin, angle, color);
+}
