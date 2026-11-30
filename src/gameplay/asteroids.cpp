@@ -1,3 +1,4 @@
+#include "playtestLog.hpp"
 #include "asteroids.hpp"
 #include <raylib.h>
 #include <raymath.h>
@@ -163,10 +164,15 @@ static void SpawnAsteroidExplosion(Vector2 position, AsteroidSize size) {
 
 static void SplitAsteroid(const Asteroid& asteroid, float speedMultiplier);
 
-static void DestroyAsteroidAt(int index) {
+static const char* RockSize(AsteroidSize size) {
+    return size == LARGE ? "Large asteroid" : size == MEDIUM ? "Medium asteroid" : "Small asteroid";
+}
+
+static void DestroyAsteroidAt(int index, const char* cause) {
     Asteroid& asteroid = asteroids[index];
     if (!asteroid.active) return;
 
+    LogPlaytestEvent("kill", cause, RockSize(asteroid.size));
     Vector2 scrapDrift = Vector2Scale(asteroid.velocity, 0.35f);
     int scrapAmount = GetAsteroidScrapDrop(asteroid.size);
 
@@ -187,28 +193,30 @@ static void DestroyAsteroidAt(int index) {
     }
 }
 
-static void DamageAsteroidFromShip(int index, float damage) {
+static void DamageAsteroidFromShip(int index, float damage, const char* cause = "ram") {
     Asteroid& asteroid = asteroids[index];
     if (!asteroid.active || damage <= 0.0f) return;
 
+    LogPlaytestEvent("target_hit", cause, RockSize(asteroid.size), damage);
     asteroid.health -= damage;
     asteroid.hitFlashTimer = 0.15f;
     SpawnLaserImpact(asteroid.position);
 
     if (asteroid.health <= 0.0f) {
-        DestroyAsteroidAt(index);
+        DestroyAsteroidAt(index, cause);
     }
 }
 
 void DamageAsteroidWithBomb(int index, float damage) {
     const Vector2 position = asteroids[index].position;
-    DamageAsteroidFromShip(index, damage);
+    DamageAsteroidFromShip(index, damage, "bomb");
     if (!asteroids[index].active) {
         SpawnFloatingText(position, "DESTROYED!", BOMB_GOLD);
     }
 }
 
 static void DestroyEnemyFromAsteroid(Enemy& enemy) {
+    LogPlaytestEvent("kill", "asteroid_collision", enemy.ship.name.c_str());
     SpawnFloatingText(enemy.position, "BOOM!", {255, 155, 100, 255});
     SpawnShipExplosion(enemy.position);
     float driftRad = (enemy.direction - 90.0f) * DEG2RAD;
@@ -358,12 +366,14 @@ void CheckLaserAsteroidCollisions() {
 
             float radius = asteroid.radius;
             if (CheckCollisionPointCircle(laser->position, asteroid.position, radius)) {
+                const char* cause = laser->fromEnemy ? "enemy_laser" : "laser";
+                LogPlaytestEvent("target_hit", cause, RockSize(asteroid.size), laser->damage);
                 asteroid.health -= laser->damage;
                 asteroid.hitFlashTimer = 0.15f;
                 SpawnLaserImpact(laser->position);
 
                 if (asteroid.health <= 0) {
-                    DestroyAsteroidAt(j);
+                    DestroyAsteroidAt(j, cause);
                 }
 
                 laserHit = true;
@@ -475,7 +485,7 @@ void CheckAsteroidPlayerCollisions(float deltaTime) {
                     player.direction, player.position, asteroid.position);
                 float damage = baseDamage * damageMult;
                 if (damage > 0.0f) {
-                    player.life -= AbsorbShieldDamage(GetEffectiveMeleeDamageTaken(damage));
+                    ApplyLoggedDamage("asteroid_collision", RockSize(asteroid.size), baseDamage, GetEffectiveMeleeDamageTaken(damage), asteroidSpeed);
                     player.damageCooldown = 1.0f;
                     TriggerPlayerHitShake(damage);
 
@@ -531,6 +541,7 @@ void CheckAsteroidEnemyCollisions(float deltaTime) {
             float damage = baseDamage * damageMult;
             if (damage <= 0.0f) continue;
 
+            LogPlaytestEvent("target_hit", "asteroid_collision", enemy.ship.name.c_str(), damage);
             enemy.health -= damage;
             enemy.hitFlashTimer = 0.15f;
             enemy.collisionDamageCooldown = 0.8f;

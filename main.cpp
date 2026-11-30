@@ -1,3 +1,4 @@
+#include "playtestLog.hpp"
 #include "arcadeInput.hpp"
 #include "arcadeText.hpp"
 #include <raylib.h>
@@ -162,6 +163,7 @@ int main(int argc, char* argv[]) {
                     UpdateHighScores();
                     SaveGameData();
                     mainMenu.startGame = false;
+                    FinishPlaytestLog(game.victory ? "victory" : "abandoned");
                     game.returnToMainMenu = false;
                     currentScreen = MAIN_MENU;
                 }
@@ -176,6 +178,7 @@ int main(int argc, char* argv[]) {
                     SaveGameData();
                     mainMenu.startGame = false;
                     asteroidsMode = false;
+                    FinishPlaytestLog(game.victory ? "victory" : "abandoned");
                     game.returnToMainMenu = false;
                     currentScreen = MAIN_MENU;
                 }
@@ -236,6 +239,7 @@ int main(int argc, char* argv[]) {
     UnloadArcadeFont();
     UnloadAllTextures();
     UnloadRenderTexture(canvas);
+    FinishPlaytestLog(game.victory ? "victory" : "exit");
     CloseWindow();
     return 0;
 }

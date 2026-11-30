@@ -1,3 +1,4 @@
+#include "playtestLog.hpp"
 #include "bombs.hpp"
 #include "arcadeText.hpp"
 #include "textures.hpp"
@@ -57,11 +58,13 @@ bool Contact(Vector2 position) {
 void Detonate(Vector2 position) {
     SpawnExplosion(position, LARGE);
     SpawnFloatingText(position, "BLAST!", gold);
+    LogPlaytestEvent("bomb_detonated");
     const float playerDamage = GetEffectiveBlastDamageTaken(
         selfDamage * BlastCoverage(position, player.position, player.radius));
     const float outgoingDamage = GetEffectiveOutgoingBlastDamage(targetDamage);
     if (playerDamage > 0.0f) {
-        player.life = std::max(0.0f, player.life - AbsorbShieldDamage(playerDamage));
+        ApplyLoggedDamage("own_bomb", "Player bomb", selfDamage, playerDamage,
+                          BlastCoverage(position, player.position, player.radius));
         TriggerPlayerHitShake(playerDamage);
     }
     // Snapshot the targets so fragments created by a blast aren't hit by that same blast.
@@ -111,6 +114,7 @@ void UpdateBombs(float deltaTime) {
     if ((PadPressed(GAMEPAD_BUTTON_RIGHT_FACE_DOWN) || IsKeyPressed(KEY_SPACE)) && ammo > 0) {
         bombs.push_back({player.position});
         --ammo;
+        LogPlaytestEvent("bomb_placed", "", "", ammo);
     }
     for (auto it = bombs.begin(); it != bombs.end();) {
         it->age += deltaTime;
@@ -128,6 +132,7 @@ void UpdateBombs(float deltaTime) {
         } else if (ammo < capacity && Within(it->position, player.position, 28.0f)) {
             ++ammo;
             SpawnFloatingText(it->position, "+1 BOMB", gold);
+            LogPlaytestEvent("bomb_pickup", "", "", ammo);
             it = pickups.erase(it);
         } else ++it;
     }

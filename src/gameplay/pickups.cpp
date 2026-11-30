@@ -1,3 +1,4 @@
+#include "playtestLog.hpp"
 #include "pickups.hpp"
 #include "effects.hpp"
 #include "globals.hpp"
@@ -108,7 +109,8 @@ void UpdatePickups(float deltaTime) {
             player.life = fminf(before + healAmount, player.maxHealth);
             const float healed = player.life - before;
             if (healed > 0.0f) SpawnHealingText(pickup->position, healed);
-            GrantOverhealShield(healAmount - healed);
+            const float shield = GrantOverhealShield(healAmount - healed);
+            LogPlaytestEvent("healing_pickup", "health", "", healed, healAmount, shield);
             PlaySfx(SfxId::HEALTH_PICKUP);
             pickup->active = false;
         }

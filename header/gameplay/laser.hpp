@@ -3,6 +3,7 @@
 
 #include <raylib.h>
 #include <algorithm>
+#include <string>
 #include <cmath>
 #include <vector>
 #include "ship.hpp"
@@ -16,6 +17,7 @@ class Laser {
 
         int damage;
         bool fromEnemy;
+        std::string sourceName;
         Color color;
 
     private:

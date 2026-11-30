@@ -1,3 +1,4 @@
+#include "playtestLog.hpp"
 #include "enemies.hpp"
 #include "arcadeText.hpp"
 #include "textures.hpp"
@@ -128,6 +129,7 @@ static int GetGruntPercentForWave(int wave) {
 
 static void BeginWave(int wave) {
     currentWave = wave;
+    LogPlaytestEvent("wave_start");
     waveElapsed = 0.0f;
     waveAnnouncement = 2.6f;
     const bool bossWave = wave == BOSS_WAVE || wave == DEATH_STAR_WAVE;
@@ -643,7 +645,7 @@ static void FireEnemyLaser(Enemy* enemy, float fireDirection, bool triggerReposi
         enemy->ship.laserOffsets,
         enemy->ship.damage,
         enemy->ship.laserRange,
-        true
+        true, enemy->ship.name.c_str()
     );
     enemy->timeSinceLastShot = 0.0f;
     if (triggerReposition) {
@@ -1040,7 +1042,8 @@ static void UpdateEnemyAI(Enemy* enemy, float deltaTime) {
     }
 }
 
-static void HandleEnemyDeath(Enemy& enemy, bool tailshotKill = false) {
+static void HandleEnemyDeath(Enemy& enemy, const char* cause, bool tailshotKill = false) {
+    LogPlaytestEvent("kill", cause, enemy.ship.name.c_str());
     if (enemy.tier == EnemyTier::DEATH_STAR) {
         SpawnExplosion(enemy.position, LARGE, false);
         SpawnFloatingText(
@@ -1073,11 +1076,12 @@ static void HandleEnemyDeath(Enemy& enemy, bool tailshotKill = false) {
 
 void DamageEnemyWithBomb(Enemy& enemy, float damage) {
     if (!enemy.active) return;
+    LogPlaytestEvent("target_hit", "bomb", enemy.ship.name.c_str(), damage);
     enemy.health -= damage;
     enemy.hitFlashTimer = 0.15f;
     if (enemy.health <= 0.0f) {
         SpawnFloatingText(enemy.position, "DESTROYED!", BOMB_GOLD);
-        HandleEnemyDeath(enemy);
+        HandleEnemyDeath(enemy, "bomb");
     }
 }
 
@@ -1100,13 +1104,14 @@ static void CheckLaserEnemyCollisions() {
                 if (tailshot) damage *= runMods.tailshotMult;
                 if (tailshot) SpawnFloatingText(enemy.position, "Tailshot!", {80, 255, 120, 255});
 
+                LogPlaytestEvent("target_hit", tailshot ? "tailshot" : "laser", enemy.ship.name.c_str(), damage);
                 enemy.health -= damage;
                 enemy.hitFlashTimer = 0.15f;
                 SpawnLaserImpact(laser->position);
 
                 if (enemy.health <= 0.0f) {
                     SpawnFloatingText(enemy.position, "BLASTED!", {125, 225, 255, 255});
-                    HandleEnemyDeath(enemy, tailshot);
+                    HandleEnemyDeath(enemy, tailshot ? "tailshot" : "laser", tailshot);
                 }
 
                 laserHit = true;
@@ -1155,7 +1160,7 @@ static void CheckEnemyLaserPlayerCollisions(float deltaTime) {
             }
 
             if (player.damageCooldown <= 0.0f) {
-                player.life -= AbsorbShieldDamage(GetEffectiveLaserDamageTaken((float)laser->damage));
+                ApplyLoggedDamage("enemy_laser", laser->sourceName.c_str(), laser->damage, GetEffectiveLaserDamageTaken((float)laser->damage));
                 player.damageCooldown = 0.6f;
                 SpawnLaserImpact(laser->position);
                 TriggerPlayerHitShake((float)laser->damage);
@@ -1170,7 +1175,7 @@ static void CheckEnemyLaserPlayerCollisions(float deltaTime) {
 
 static void DestroyEnemyFromCollision(Enemy& enemy) {
     SpawnFloatingText(enemy.position, "RAMMED!", {255, 192, 109, 255});
-    HandleEnemyDeath(enemy);
+    HandleEnemyDeath(enemy, "ram");
 }
 
 static float GetTierCollisionMultiplier(EnemyTier tier) {
@@ -1217,7 +1222,7 @@ static void CheckEnemyPlayerCollisions() {
                 player.direction, player.position, enemy.position);
             float damage = baseDamage * damageMult;
             if (damage > 0.0f) {
-                player.life -= AbsorbShieldDamage(GetEffectiveMeleeDamageTaken(damage));
+                ApplyLoggedDamage("ship_collision", enemy.ship.name.c_str(), baseDamage, GetEffectiveMeleeDamageTaken(damage), enemyApproach);
                 player.damageCooldown = 0.8f;
                 TriggerPlayerHitShake(damage);
             }
@@ -1229,6 +1234,7 @@ static void CheckEnemyPlayerCollisions() {
             ramDamage *= enemy.ship.GetEnemyCollisionDamageMultiplier(
                 enemy.direction, enemy.position, player.position);
             if (ramDamage > 0.0f) {
+                LogPlaytestEvent("target_hit", "ram", enemy.ship.name.c_str(), ramDamage);
                 enemy.health -= ramDamage;
                 enemy.hitFlashTimer = 0.15f;
                 enemy.collisionDamageCooldown = 0.8f;

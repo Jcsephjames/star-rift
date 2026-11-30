@@ -1,3 +1,4 @@
+#include "playtestLog.hpp"
 #include "arcadeInput.hpp"
 #include <raylib.h>
 #include <vector>
@@ -183,7 +184,7 @@ void Player::Draw(float gameWidth, float gameHeight) {
         DrawTexturePro(art, sourceRec, ghostDestRec, origin, direction, shipTint);
     }
     if (bellowY) {
-        life -= AbsorbShieldDamage(GetEffectiveAllDamageTaken(0.1f)); // Damage below the Y threshold
+        ApplyLoggedDamage("off_arena", "Rift boundary", 0.1f, GetEffectiveAllDamageTaken(0.1f)); // Damage below the Y threshold
 
         // Clamp arrow X so it stays inside screen bounds
         float arrowX = position.x;

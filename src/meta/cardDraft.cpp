@@ -1,3 +1,4 @@
+#include "playtestLog.hpp"
 #include "arcadeInput.hpp"
 #include "arcadeText.hpp"
 #include "cardDraft.hpp"
@@ -334,6 +335,8 @@ void CheckCardDraftTrigger() {
     if (currentRun.scrap < nextDraftMilestone) return;
 
     FillDraftCards();
+    for (const auto& card : draftCards)
+        LogPlaytestEvent("card_offered", GetUpgradeRarityName(card.rarity), card.title, card.upgradeId);
     draftOpen = true;
     draftSelection = 0;
     game.cardDraftOpen = true;
@@ -355,6 +358,7 @@ static Rectangle GetDraftCardRect(int index) {
 static void ConfirmDraftSelection() {
     const DraftCard& card = draftCards[draftSelection];
     ApplyRunUpgrade(card.upgradeId, card.rarity);
+    LogPlaytestEvent("card_chosen", GetUpgradeRarityName(card.rarity), card.title, card.upgradeId);
     PlaySfx(SfxId::UPGRADE_SELECT);
     currentRun.scrap = 0;
     nextDraftMilestone += SCRAP_MILESTONE_STEP;

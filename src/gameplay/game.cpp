@@ -1,3 +1,4 @@
+#include "playtestLog.hpp"
 #include "arcadeInput.hpp"
 #include "raylib.h"
 #include <vector>
@@ -27,6 +28,7 @@ Game::Game(){
 }
 void Game::InitGame()
 {
+    FinishPlaytestLog("restart");
     // Initialize player
     InitEffects();
     InitGameOverlay();
@@ -59,6 +61,7 @@ void Game::InitGame()
     if (enemiesOn) {
         InitEnemies();
     }
+    StartPlaytestLog();
 }
 void Game::Update()
 {
@@ -197,6 +200,7 @@ void Game::GameOver()
                 FinalizeRunCredits();
                 CaptureRunSummaryRecords();
             }
+            FinishPlaytestLog("death");
             PlaySfx(SfxId::GAME_OVER);
         }
         gameOver = true;
@@ -219,6 +223,7 @@ void Game::TriggerVictory(const char* message)
     FinalizeRunCredits();
     CaptureRunSummaryRecords();
     PlaySfx(SfxId::EXPLOSION_LARGE);
+    LogPlaytestEvent("victory", "objective", victoryMessage);
     victory = true;
     gameOver = true;
 }
@@ -229,6 +234,7 @@ void Game::ContinueEndless()
     if (asteroidsMode || !enemiesOn) return;
 
     endlessMode = true;
+    LogPlaytestEvent("phase", "endless");
     gameOver = false;
     ContinueEndlessRift();
     PlaySfx(SfxId::WAVE_ANNOUNCE);
