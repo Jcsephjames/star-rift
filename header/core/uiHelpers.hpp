@@ -92,8 +92,9 @@ inline void DrawControlsOverlay(const char* dismissText = "Press C to close") {
 
     if (gamepad) {
         drawSection("Flight");
-        drawLine("Left stick / D-pad", "Slow turn (left / right)");
-        drawLine("Hold LT + left stick", "Fast turn");
+        drawLine("Left stick", "Standard turn");
+        drawLine("Hold LT + left stick", "Precision turn");
+        drawLine("D-pad Left / Right", "Slow turn");
         drawLine("Right stick up", "Boost");
         drawLine("Right stick down", "Brake (reduced fire rate)");
         drawLine("Y", "Quick turn (supported ships)");
