@@ -16,6 +16,7 @@
 #include "metaProgression.hpp"
 #include "enemies.hpp"
 #include "audio.hpp"
+#include "cardDraft.hpp"
 #include "difficulty.hpp"
 
 // #include "player.hpp"
@@ -225,6 +226,7 @@ int main(int argc, char* argv[]) {
 
         const bool inFlight = (currentScreen == GAME || currentScreen == ASTEROIDS)
             && !game.pauseMenuOpen && !game.cardDraftOpen && !game.gameOver;
+        UpdateLegendaryDraftAudio(currentScreen == GAME && game.cardDraftOpen && IsLegendaryDraftOpen());
         UpdateBoostAudio(inFlight, player.isBoosting, player.ship.boostStaller,
             player.ship.maxBoost > 0.0f ? player.ship.boostTimer / player.ship.maxBoost : 0.0f);
         EndTextureMode();

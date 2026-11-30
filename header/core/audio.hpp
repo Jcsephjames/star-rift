@@ -21,6 +21,9 @@ enum class SfxId {
     MENU_CONFIRM,
     BOOST_STALL,
     BOSS_CHARGE,
+    CARD_DRAFT_MOVE,
+    LEGENDARY_DRAFT_OPEN,
+    LEGENDARY_DRAFT_MOVE,
     COUNT
 };
 
@@ -35,6 +38,7 @@ void CloseAudio();
 void UpdateAudio();
 
 void PlaySfx(SfxId id);
+void UpdateLegendaryDraftAudio(bool active);
 void UpdateBoostAudio(bool inFlight, bool boosting, bool stalled, float reserve);
 void PlayMusic(MusicId id);
 void StopMusic();

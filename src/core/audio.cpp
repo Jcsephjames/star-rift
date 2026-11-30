@@ -6,6 +6,28 @@
 
 static const int SAMPLE_RATE = 44100;
 static AudioStream boostStream{};
+static AudioStream legendaryDraftStream{};
+static std::atomic<float> legendaryDraftTarget{0.0f};
+
+static void FillLegendaryDraftAudio(void* output, unsigned int frames) {
+    static unsigned int cursor = 0;
+    static float gain = 0.0f;
+    const float target = legendaryDraftTarget.load(std::memory_order_relaxed);
+    auto* samples = static_cast<short*>(output);
+    for (unsigned int i = 0; i < frames; ++i) {
+        gain += (target - gain) * 0.001f;
+        const float phase = 2.0f * PI * float(cursor) / SAMPLE_RATE;
+        cursor = (cursor + 1) % (4 * SAMPLE_RATE);
+        const float hum = 0.54f * sinf(55.0f * phase) + 0.25f * sinf(82.5f * phase)
+            + 0.16f * sinf(110.0f * phase);
+        samples[i] = short(32767.0f * gain * hum * (0.82f + 0.18f * sinf(0.5f * phase)));
+    }
+}
+
+void UpdateLegendaryDraftAudio(bool active) {
+    legendaryDraftTarget.store(active ? 0.085f * GetEffectiveSfxVolume() : 0.0f,
+        std::memory_order_relaxed);
+}
 static std::atomic<float> boostTargetHz{0.0f};
 static bool boostWasStalled = false;
 
@@ -58,6 +80,7 @@ static const char* SFX_PATHS[(int)SfxId::COUNT] = {
     "assets/audio/menu_confirm.wav",
     "assets/audio/boost_stall.wav",
     nullptr, // Use the procedural Death Star charge cue.
+    nullptr, nullptr, nullptr,
 };
 
 static const char* MUSIC_PATHS[(int)MusicId::COUNT] = {
@@ -195,6 +218,39 @@ static Wave GenCardDraftOpenWave() {
     });
 }
 
+static Wave GenCardDraftMoveWave() {
+    constexpr float length = 0.085f;
+    return MakeProceduralWave(int(SAMPLE_RATE * length), length, [](float t, float duration) {
+        const float phase = 2.0f * PI * (650.0f * t + 1700.0f * t * t);
+        return 0.23f * sinf(phase) * fminf(1.0f, t / 0.006f) * powf(1.0f - t / duration, 2.0f);
+    });
+}
+
+static Wave GenLegendaryDraftMoveWave() {
+    constexpr float length = 0.14f;
+    return MakeProceduralWave(int(SAMPLE_RATE * length), length, [](float t, float duration) {
+        const float phase = 2.0f * PI * (440.0f * t + 1450.0f * t * t);
+        return (0.22f * sinf(phase) + 0.09f * sinf(phase * 1.5f))
+            * fminf(1.0f, t / 0.008f) * powf(1.0f - t / duration, 2.0f);
+    });
+}
+
+static Wave GenLegendaryDraftOpenWave() {
+    constexpr float length = 0.62f;
+    return MakeProceduralWave(int(SAMPLE_RATE * length), length, [](float t, float) {
+        const float notes[] = {392.0f, 587.33f, 783.99f, 1174.66f};
+        float signal = 0.0f;
+        for (int i = 0; i < 4; ++i) {
+            const float local = t - 0.068f * i;
+            if (local < 0.0f || local >= 0.40f) continue;
+            const float phase = 2.0f * PI * notes[i] * local;
+            signal += (0.27f * sinf(phase) + 0.07f * sinf(2.0f * phase))
+                * fminf(1.0f, local / 0.012f) * powf(1.0f - local / 0.40f, 2.0f);
+        }
+        return signal;
+    });
+}
+
 static Wave GenBossChargeWave() {
     constexpr float length = 0.65f;
     return MakeProceduralWave(int(SAMPLE_RATE * length), length, [](float t, float duration) {
@@ -314,6 +370,9 @@ static Wave (*PROCEDURAL_GENERATORS[(int)SfxId::COUNT])() = {
     GenMenuConfirmWave,
     GenBoostStall,
     GenBossChargeWave,
+    GenCardDraftMoveWave,
+    GenLegendaryDraftOpenWave,
+    GenLegendaryDraftMoveWave,
 };
 
 static void LoadSfx(SfxId id) {
@@ -358,6 +417,11 @@ float GetEffectiveMusicVolume() {
 void InitAudio() {
     InitAudioDevice();
     if (IsAudioDeviceReady()) {
+        legendaryDraftStream = LoadAudioStream(SAMPLE_RATE, 16, 1);
+        if (IsAudioStreamValid(legendaryDraftStream)) {
+            SetAudioStreamCallback(legendaryDraftStream, FillLegendaryDraftAudio);
+            PlayAudioStream(legendaryDraftStream);
+        }
         boostStream = LoadAudioStream(SAMPLE_RATE, 16, 1);
         if (IsAudioStreamValid(boostStream)) {
             SetAudioStreamCallback(boostStream, FillBoostAudio);
@@ -382,6 +446,9 @@ void InitAudio() {
 
 void CloseAudio() {
     StopMusic();
+    UpdateLegendaryDraftAudio(false);
+    if (IsAudioStreamValid(legendaryDraftStream)) UnloadAudioStream(legendaryDraftStream);
+    legendaryDraftStream = {};
     if (IsAudioStreamValid(boostStream)) UnloadAudioStream(boostStream);
     boostStream = {};
     boostTargetHz.store(0.0f, std::memory_order_relaxed);
@@ -457,7 +524,14 @@ static void PlaySfxInternal(SfxId id, float pitch, float cooldown) {
 }
 
 void PlaySfx(SfxId id) {
-    if (id == SfxId::CARD_DRAFT_OPEN && GetEffectiveSfxVolume() > 0.0f) draftDuckTime = 0.57f;
+    if (id == SfxId::CARD_DRAFT_MOVE || id == SfxId::LEGENDARY_DRAFT_MOVE) {
+        PlaySfxInternal(id, 1.0f, 0.0f);
+        return;
+    }
+    if (GetEffectiveSfxVolume() > 0.0f) {
+        if (id == SfxId::CARD_DRAFT_OPEN) draftDuckTime = 0.57f;
+        if (id == SfxId::LEGENDARY_DRAFT_OPEN) draftDuckTime = 0.73f;
+    }
     float pitch = 0.95f + (float)GetRandomValue(0, 10) / 100.0f;
     float cooldown = 0.0f;
 
@@ -467,6 +541,7 @@ void PlaySfx(SfxId id) {
             cooldown = 0.04f;
             break;
         case SfxId::CARD_DRAFT_OPEN:
+        case SfxId::LEGENDARY_DRAFT_OPEN:
         case SfxId::BOSS_CHARGE:
             pitch = 1.0f;
             break;
