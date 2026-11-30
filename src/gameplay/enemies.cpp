@@ -61,6 +61,8 @@ int GetEnemyScrapDrop(EnemyTier tier) {
 }
 
 static const float TELEGRAPH_DURATION = 0.25f;
+static constexpr float STATION_TELEGRAPH_DURATION = 0.85f;
+static constexpr float STATION_VOLLEY_OFFSETS[] = { -24.0f, -12.0f, 0.0f, 12.0f, 24.0f };
 static const float REPOSITION_DURATION = 2.0f;
 static const float FIRING_RUN_DURATION = 3.5f;
 static const float PURSUE_DURATION = 3.0f;
@@ -166,7 +168,7 @@ struct SpawnChoice {
 struct PendingEnemySpawn {
     bool active;
     bool isBossSpawn;
-    bool spawnAtTopCenter;
+    bool spawnAtArenaCenter;
     bool hasEscort;
     float timer;
     float warningDuration;
@@ -374,7 +376,7 @@ static void BeginPendingSpawn(bool isBoss) {
     pendingSpawn = {
         .active = true,
         .isBossSpawn = isBoss,
-        .spawnAtTopCenter = false,
+        .spawnAtArenaCenter = false,
         .hasEscort = hasEscort,
         .timer = warningDuration,
         .warningDuration = warningDuration,
@@ -396,12 +398,12 @@ static void BeginDeathStarPendingSpawn() {
     pendingSpawn = {
         .active = true,
         .isBossSpawn = true,
-        .spawnAtTopCenter = true,
+        .spawnAtArenaCenter = true,
         .hasEscort = false,
         .timer = DEATH_STAR_SPAWN_WARNING_DURATION,
         .warningDuration = DEATH_STAR_SPAWN_WARNING_DURATION,
         .spawnLeft = false,
-        .spawnY = gameHeight * 0.14f,
+        .spawnY = gameHeight * 0.5f,
         .choice = choice,
         .playstyle = EnemyPlaystyle::BOSS_STATION,
         .direction = 180.0f,
@@ -418,7 +420,7 @@ static void CompletePendingSpawn() {
     if (!pendingSpawn.active) return;
 
     Vector2 position;
-    if (pendingSpawn.spawnAtTopCenter) {
+    if (pendingSpawn.spawnAtArenaCenter) {
         position = { gameWidth / 2.0f, pendingSpawn.spawnY };
     } else {
         position = {
@@ -517,7 +519,7 @@ void ContinueEndlessRift() {
     if (asteroidsMode || !enemiesOn) return;
 
     SpawnFloatingText(
-        { gameWidth / 2.0f, gameHeight * 0.14f },
+        { gameWidth / 2.0f, gameHeight * 0.5f },
         "ENDLESS MODE",
         (Color){ 255, 210, 80, 255 }
     );
@@ -773,7 +775,13 @@ static void UpdateEnemyTelegraph(Enemy* enemy, float deltaTime) {
     if (enemy->telegraphTimer <= 0.0f) {
         enemy->telegraphTimer = 0.0f;
         bool peelAfter = enemy->playstyle == EnemyPlaystyle::STALKER;
-        FireEnemyLaser(enemy, enemy->pendingFireDirection, peelAfter);
+        if (enemy->playstyle == EnemyPlaystyle::BOSS_STATION) {
+            for (float offset : STATION_VOLLEY_OFFSETS) {
+                FireEnemyLaser(enemy, NormalizeAngle(enemy->pendingFireDirection + offset), false);
+            }
+        } else {
+            FireEnemyLaser(enemy, enemy->pendingFireDirection, peelAfter);
+        }
     }
 }
 
@@ -1013,7 +1021,7 @@ static void UpdateBossStationAI(Enemy* enemy, float deltaTime, float distance, f
     enemy->thrustBoost = 0.4f;
 
     float driftX = sinf((float)GetTime() * 0.35f * WORLD_TRAVEL_SPEED_SCALE) * 18.0f;
-    float anchorY = gameHeight * 0.14f + sinf((float)GetTime() * 0.22f * WORLD_TRAVEL_SPEED_SCALE) * 6.0f;
+    float anchorY = gameHeight * 0.5f + sinf((float)GetTime() * 0.22f * WORLD_TRAVEL_SPEED_SCALE) * 6.0f;
     enemy->position.x = gameWidth / 2.0f + driftX;
     enemy->position.y = anchorY;
     enemy->direction = angleToPlayer;
@@ -1021,7 +1029,7 @@ static void UpdateBossStationAI(Enemy* enemy, float deltaTime, float distance, f
     if (enemy->telegraphTimer > 0.0f) return;
 
     if (distance < 920.0f && enemy->timeSinceLastShot >= enemy->ship.shotCooldown) {
-        enemy->telegraphTimer = 0.65f;
+        enemy->telegraphTimer = STATION_TELEGRAPH_DURATION;
         PlaySfx(SfxId::BOSS_CHARGE);
         enemy->pendingFireDirection = angleToPlayer;
     }
@@ -1269,6 +1277,17 @@ static void DrawEnemyTelegraph(const Enemy& enemy) {
     if (enemy.playstyle == EnemyPlaystyle::FIRING_RUN) return;
     if (enemy.telegraphTimer <= 0.0f) return;
 
+    if (enemy.playstyle == EnemyPlaystyle::BOSS_STATION) {
+        const float progress = Clamp(1.0f - enemy.telegraphTimer / STATION_TELEGRAPH_DURATION, 0.0f, 1.0f);
+        for (float offset : STATION_VOLLEY_OFFSETS) {
+            const Vector2 forward = EnemyForwardVector(enemy.pendingFireDirection + offset);
+            const Vector2 start = Vector2Add(enemy.position, Vector2Scale(forward, enemy.radius));
+            const Vector2 end = Vector2Add(enemy.position, Vector2Scale(forward, enemy.ship.laserRange));
+            DrawLineEx(start, end, 1.5f + progress * 2.0f, Fade(ORANGE, 0.20f + progress * 0.55f));
+        }
+        return;
+    }
+
     float progress = 1.0f - (enemy.telegraphTimer / TELEGRAPH_DURATION);
     Vector2 forward = EnemyForwardVector(enemy.pendingFireDirection);
     Vector2 muzzle = Vector2Add(enemy.position, Vector2Scale(forward, 18.0f));
@@ -1316,7 +1335,7 @@ static void DrawSpawnPortal(float edgeX, float centerY, bool fromLeft, float pro
     DrawLineEx({ seamX, topY }, { seamX, botY }, 1.0f + progress * 0.75f, Fade(WHITE, alpha * 0.95f));
 }
 
-static void DrawTopSpawnPortal(float centerX, float centerY, float progress, float pulse) {
+static void DrawFinaleSpawnPortal(float centerX, float centerY, float progress, float pulse) {
     float alpha = (0.3f + progress * 0.65f) * pulse;
     float portalWidth = 120.0f + progress * 80.0f;
     float portalHeight = 40.0f + progress * 25.0f;
@@ -1340,8 +1359,8 @@ static void DrawSpawnWarning() {
     float progress = 1.0f - (pendingSpawn.timer / pendingSpawn.warningDuration);
     float pulse = 0.6f + 0.4f * sinf((float)GetTime() * 7.0f);
 
-    if (pendingSpawn.spawnAtTopCenter) {
-        DrawTopSpawnPortal(gameWidth / 2.0f, pendingSpawn.spawnY, progress, pulse);
+    if (pendingSpawn.spawnAtArenaCenter) {
+        DrawFinaleSpawnPortal(gameWidth / 2.0f, pendingSpawn.spawnY, progress, pulse);
     } else {
         float edgeX = pendingSpawn.spawnLeft ? 0.0f : (float)gameWidth;
         DrawSpawnPortal(edgeX, pendingSpawn.spawnY, pendingSpawn.spawnLeft, progress, pulse);
@@ -1357,7 +1376,7 @@ static void DrawBossIncoming() {
     if (!pendingSpawn.active || !pendingSpawn.isBossSpawn) return;
     const float progress = 1.0f - pendingSpawn.timer / pendingSpawn.warningDuration;
     const char* bossLabel = pendingSpawn.choice.ship->name.c_str();
-    const char* subtitle = pendingSpawn.spawnAtTopCenter ? "WAVE 20  /  FINAL BOSS INCOMING" : "WAVE 10  /  BOSS INCOMING";
+    const char* subtitle = pendingSpawn.spawnAtArenaCenter ? "WAVE 20  /  FINAL BOSS INCOMING" : "WAVE 10  /  BOSS INCOMING";
     int titleSize = 30;
     int subtitleSize = 18;
     float bannerAlpha = 0.55f + progress * 0.45f;

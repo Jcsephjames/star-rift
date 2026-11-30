@@ -22,6 +22,7 @@ class Settings {
 
         static bool IsSettingVisible(int index) {
             if (IsDevSetting(index) && !debugging) return false;
+            if (index == 2) return false; // Former Y-wrap toggle.
             if (index == 5 && !asteroidsOn) return false;
             return true;
         }
@@ -97,14 +98,6 @@ class Settings {
                         player.starshipType++;
                         if (player.starshipType >= MAX_SHIPS) player.starshipType = 0;
                         player.SetStarshipType(player.starshipType);
-                    }
-                    SaveGameData();
-                    break;
-                case 2:
-                    if (left) {
-                        yWrapping = false;
-                    } else if (right) {
-                        yWrapping = true;
                     }
                     SaveGameData();
                     break;
@@ -193,7 +186,6 @@ class Settings {
 
             Color debuggingColor = (settingsSelection == 0) ? selectionColor : nonSelectionColor;
             Color starshipColor = (settingsSelection == 1) ? selectionColor : nonSelectionColor;
-            Color yWrappingColor = (settingsSelection == 2) ? selectionColor : nonSelectionColor;
             Color directionPointerColor = (settingsSelection == 3) ? selectionColor : nonSelectionColor;
             Color asteroidsOnColor = (settingsSelection == 4) ? selectionColor : nonSelectionColor;
             Color asteroidSpawnIntervalColor = (settingsSelection == 5) ? selectionColor : nonSelectionColor;
@@ -222,10 +214,6 @@ class Settings {
                 DrawText(starshipText, gameWidth/2 - MeasureText("Starship Type: Falcon", 20)/2, y, 20, starshipColor);
                 y += lineHeight;
             }
-
-            const char* yWrappingText = TextFormat("Y Wrapping: %s", yWrapping ? "ON" : "OFF");
-            DrawText(yWrappingText, gameWidth/2 - MeasureText("Y Wrapping: OFF", 20)/2, y, 20, yWrappingColor);
-            y += lineHeight;
 
             const char* directionPointerText = TextFormat("Direction Pointer: %s", directionPointerOn ? "ON" : "OFF");
             DrawText(directionPointerText, gameWidth/2 - MeasureText("Direction Pointer: OFF", 20)/2, y, 20, directionPointerColor);

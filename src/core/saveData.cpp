@@ -102,8 +102,6 @@ void LoadGameData() {
                 enemyDebugging = (strcmp(value, "1") == 0);
             } else if (strcmp(key, "starshipType") == 0) {
                 starshipType = atoi(value);
-            } else if (strcmp(key, "yWrapping") == 0) {
-                yWrapping = (strcmp(value, "1") == 0);
             } else if (strcmp(key, "directionPointerOn") == 0) {
                 directionPointerOn = (strcmp(value, "1") == 0);
             } else if (strcmp(key, "asteroidsOn") == 0) {
@@ -224,7 +222,6 @@ void SaveGameData() {
         "debugging=%d\n"
         "enemyDebugging=%d\n"
         "starshipType=%d\n"
-        "yWrapping=%d\n"
         "directionPointerOn=%d\n"
         "asteroidsOn=%d\n"
         "asteroidSpawnInterval=%.1f\n"
@@ -247,7 +244,6 @@ void SaveGameData() {
         saveDebugging,
         saveEnemyDebugging,
         starshipType,
-        yWrapping ? 1 : 0,
         directionPointerOn ? 1 : 0,
         saveAsteroidsOn,
         saveAsteroidSpawnInterval,

@@ -36,7 +36,6 @@ bool debugging = true;
 bool debugging = false;
 #endif
 bool enemyDebugging = false;
-bool yWrapping = false;
 bool directionPointerOn = true;
 float debugTimer = 0;
 
@@ -76,7 +75,7 @@ Vector2 WrapPosition(const Vector2& pos, float gameWidth, float gameHeight) {
         }
 #endif
     }
-    // Optionally add Y wrapping:
+    // Wrap vertically as well.
     if (yWrapping) {
         if (pos.y < 0.0f){
             wrappedPos.y = gameHeight;
