@@ -125,7 +125,11 @@ void DrawBombs() {
     for (const auto& bomb : bombs) {
         const float progress = std::min(bomb.age / fuse, 1.0f);
         const Color tint = ColorLerp(gold, RED, progress);
-        DrawCircleLinesV(bomb.position, blastRadius, Fade(tint, 0.4f + progress * 0.45f));
+        DrawCircleLinesV(bomb.position, blastRadius, Fade(tint, 0.35f));
+        if (progress > 0.0f) {
+            DrawRing(bomb.position, blastRadius - 2.0f, blastRadius,
+                     -90.0f, -90.0f + progress * 360.0f, 96, tint);
+        }
         if (sprite.id) {
             constexpr float spriteWidth = 18.0f, spriteHeight = 9.0f;
             DrawTexturePro(sprite, {0, 0, float(sprite.width), float(sprite.height)},
@@ -134,7 +138,7 @@ void DrawBombs() {
         } else {
             DrawPoly(bomb.position, 6, triggerRadius, 30, tint);
         }
-        if (progress > 0.0f) DrawRing(bomb.position, 10, 11, -90, -90 + progress * 360, 32, tint);
+
     }
 }
 
