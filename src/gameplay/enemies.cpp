@@ -6,6 +6,7 @@
 #include <vector>
 #include <raymath.h>
 #include "globals.hpp"
+#include "bombs.hpp"
 #include "player.hpp"
 #include "laserManager.hpp"
 #include "effects.hpp"
@@ -418,13 +419,14 @@ static void CompletePendingSpawn() {
         };
     }
 
-    SpawnEnemyAt(
+    const int spawned = SpawnEnemyAt(
         pendingSpawn.choice,
         pendingSpawn.playstyle,
         position,
         pendingSpawn.direction,
         pendingSpawn.breakDirection
     );
+    if (spawned >= 0 && pendingSpawn.isBossSpawn) SpawnBossBombRefill();
     if (pendingSpawn.hasEscort && IsBossEncounter() && CountActiveEnemies() < GetActiveEnemyCap()) {
         SpawnChoice escort = PickOpposingShip();
         const bool left = !pendingSpawn.spawnLeft;
@@ -1056,6 +1058,7 @@ static void HandleEnemyDeath(Enemy& enemy) {
         cosf(driftRad) * enemy.ship.speed * 0.4f,
         sinf(driftRad) * enemy.ship.speed * 0.4f
     };
+    SpawnBomberPickup(enemy.ship, enemy.position);
     SpawnHealthPickup(enemy.position, enemy.healthDrop, driftVelocity);
     SpawnScrapPickup(enemy.position, GetEnemyScrapDrop(enemy.tier), driftVelocity);
     enemy.active = false;
@@ -1064,6 +1067,16 @@ static void HandleEnemyDeath(Enemy& enemy) {
     int shipIdx = player.starshipType;
     if (shipIdx >= 0 && shipIdx < MAX_SHIPS) {
         shipKills[shipIdx]++;
+    }
+}
+
+void DamageEnemyWithBomb(Enemy& enemy, float damage) {
+    if (!enemy.active) return;
+    enemy.health -= damage;
+    enemy.hitFlashTimer = 0.15f;
+    if (enemy.health <= 0.0f) {
+        SpawnFloatingText(enemy.position, "SHIP DESTROYED", {255, 205, 110, 255});
+        HandleEnemyDeath(enemy);
     }
 }
 

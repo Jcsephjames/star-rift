@@ -3,6 +3,7 @@
 #include <raymath.h>
 #include <vector>
 #include "globals.hpp"
+#include "bombs.hpp"
 #include "ship.hpp"
 #include "laser.hpp"
 #include "laserManager.hpp"
@@ -199,6 +200,14 @@ static void DamageAsteroidFromShip(int index, float damage) {
     }
 }
 
+void DamageAsteroidWithBomb(int index, float damage) {
+    const Vector2 position = asteroids[index].position;
+    DamageAsteroidFromShip(index, damage);
+    if (!asteroids[index].active) {
+        SpawnFloatingText(position, "ASTEROID DESTROYED", {255, 205, 110, 255});
+    }
+}
+
 static void DestroyEnemyFromAsteroid(Enemy& enemy) {
     SpawnFloatingText(enemy.position, "BOOM!", {255, 155, 100, 255});
     SpawnShipExplosion(enemy.position);
@@ -207,6 +216,7 @@ static void DestroyEnemyFromAsteroid(Enemy& enemy) {
         cosf(driftRad) * enemy.ship.speed * 0.4f,
         sinf(driftRad) * enemy.ship.speed * 0.4f
     };
+    SpawnBomberPickup(enemy.ship, enemy.position);
     SpawnScrapPickup(enemy.position, GetEnemyScrapDrop(enemy.tier), driftVelocity);
     enemy.active = false;
 }

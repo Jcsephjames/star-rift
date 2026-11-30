@@ -6,6 +6,7 @@
 
 #include "game.hpp"
 #include "globals.hpp"
+#include "bombs.hpp"
 
 #include "asteroids.hpp"
 #include "enemies.hpp"
@@ -39,6 +40,7 @@ void Game::InitGame()
     game.runCreditsFinalized = false;
     lastRunCreditsEarned = 0;
     player.InitPlayer();
+    InitBombs();
     
     // General game init
     gameOver = false;
@@ -97,6 +99,10 @@ void Game::Update()
         UpdateScrapPickups(deltaTime);
     }
 
+    if (gameOver) return;
+    UpdateBombs(deltaTime);
+    if (gameOver) return;
+
     // PLAYER UPDATE
     player.Update(deltaTime);
 
@@ -142,6 +148,8 @@ void Game::Draw() {
         DrawScrapPickups();
     }
 
+    DrawBombs();
+
     // PLAYER DRAW
     player.Draw(gameWidth, gameHeight);
     DrawLasers();
@@ -152,6 +160,8 @@ void Game::Draw() {
     // OVERLAY DRAW
     DrawGameOverlay(player, player.life/ player.maxHealth, player.ship.boostTimer / player.ship.maxBoost, player.ship.boostStaller,
                     currentRun.score, currentRun.scrap, currentRun.time);
+
+    DrawBombHud();
 
     if (cardDraftOpen) {
         DrawCardDraft();

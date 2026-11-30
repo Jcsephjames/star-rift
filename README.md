@@ -73,6 +73,7 @@ Press **C** on the main menu (or **P → Controls** in-game) for the full contro
 | In-game | S | Brake |
 | In-game | Left Shift | Boost |
 | In-game | Automatic | Fire lasers (50% rate while braking; 75% with Brake Barrage) |
+| In-game | A (controller) / Space | Drop a bomb |
 | In-game | P | Pause |
 | In-game | Backspace | Return to menu |
 | Pause menu | W / S | Navigate options |
