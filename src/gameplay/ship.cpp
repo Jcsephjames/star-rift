@@ -180,6 +180,6 @@ void InitShips() {
     ShipTwoShip = Ship("A-Wing", ShipAllegiance::REBELLION, shiptwo, 1.0f, 215.0f, 1.5f, 7, 720.0f, 0.12f, 460.0f,
         {3, 9}, { { -8 , 3 }, { -8 , -3 } }, 325.0f, 0.0f, 0.0f, true, true, 0.0f, 0.0f, true);
 
-    DeathStarShip = Ship("Death Star", ShipAllegiance::EMPIRE, deathStar, 2.5f, 25.0f, 1.0f, 18, 500.0f, 4.5f, 1050.0f,
+    DeathStarShip = Ship("Death Star", ShipAllegiance::EMPIRE, deathStar, 2.5f, 25.0f, 1.0f, 18, 500.0f, 4.5f, 3000.0f,
         {8, 28}, { { 0, 35 }, { -22, 20 }, { 22, 20 } }, 99999.9f, 360.0f, 360.0f, true, true, 0.85f, 0.85f);
 }
