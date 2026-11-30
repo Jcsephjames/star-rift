@@ -108,7 +108,7 @@ Above the menu you'll see:
 
 ### Rift Fight
 
-The main survival mode. Enemies and asteroids spawn in escalating waves (40 seconds for normal waves). The HUD counts down to the next wave, and a brief banner announces it. Boss waves wait for the boss to be defeated. Score is kills; survival time is tracked separately for records. Pick a difficulty before launch:
+The main survival mode. Enemies and asteroids spawn in escalating waves (15 seconds for waves 1–5, 25 for 6–10, and 35 from wave 11 onwards). The HUD counts down to the next wave, and a brief banner announces it. Boss waves wait for the boss to be defeated. Score is kills; survival time is tracked separately for records. Pick a difficulty before launch:
 
 | Difficulty | Effect |
 |------------|--------|
@@ -118,7 +118,7 @@ The main survival mode. Enemies and asteroids spawn in escalating waves (40 seco
 
 **Wave HUD** — The wave display shows your current wave plus milestone markers for **Boss 10** and **Finale 20** (highlighted as you approach each).
 
-**Asteroid fields** — Each wave has a ~15% chance to become an asteroid field instead of a combat wave. Fields last ~28 seconds and spawn heavier asteroid pressure, with an "Asteroid Field" announcement.
+**Asteroid fields** — Each non-boss wave has a ~15% chance to become an asteroid field instead of a combat wave. Fields follow the same wave timer but spawn heavier asteroid pressure, with an "Asteroid Field" announcement.
 
 **Card draft** — Collect scrap during a run. Every 100 scrap (then every +10 after each draft), the game pauses and offers four upgrade cards. One slot is always a full hull repair; the other three are random upgrades from Common through Legendary rarity. Trade-off legendaries show a warning on the card. Picking a card clears your scrap and triggers a brief EMP pulse.
 

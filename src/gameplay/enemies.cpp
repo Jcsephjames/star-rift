@@ -62,14 +62,16 @@ static const float TELEGRAPH_DURATION = 0.25f;
 static const float REPOSITION_DURATION = 2.0f;
 static const float FIRING_RUN_DURATION = 3.5f;
 static const float PURSUE_DURATION = 3.0f;
-static const float WAVE_DURATION = 40.0f;
-static const float ASTEROID_FIELD_WAVE_DURATION = 28.0f;
+static constexpr float GetRiftWaveDuration(int wave) {
+    return wave <= 5 ? 15.0f : wave <= 10 ? 25.0f : 35.0f;
+}
+static constexpr float NON_RIFT_WAVE_INTERVAL = 40.0f;
 static const int ASTEROID_FIELD_ROLL_CHANCE = 15;
 
 static int currentWave = 1;
 static float waveElapsed = 0.0f;
 static float waveAnnouncement = 0.0f;
-static float currentWaveDuration = WAVE_DURATION;
+static float currentWaveDuration = GetRiftWaveDuration(1);
 static bool asteroidFieldActive = false;
 static const float SPAWN_RATE_MULTIPLIER = 2.0f;
 static const float SPAWN_WARNING_DURATION = 1.5f;
@@ -109,7 +111,7 @@ static bool IsTailshot(const Enemy& enemy, const Laser& laser) {
 
 int GetEnemyWave() {
     if (asteroidsMode || !enemiesOn) {
-        return 1 + (int)(currentRun.time / WAVE_DURATION);
+        return 1 + (int)(currentRun.time / NON_RIFT_WAVE_INTERVAL);
     }
     return currentWave;
 }
@@ -129,7 +131,7 @@ static void BeginWave(int wave) {
     waveAnnouncement = 2.6f;
     const bool bossWave = wave == BOSS_WAVE || wave == DEATH_STAR_WAVE;
     asteroidFieldActive = !bossWave && asteroidsOn && GetRandomValue(0, 99) < ASTEROID_FIELD_ROLL_CHANCE;
-    currentWaveDuration = asteroidFieldActive ? ASTEROID_FIELD_WAVE_DURATION : WAVE_DURATION;
+    currentWaveDuration = GetRiftWaveDuration(wave);
     PlaySfx(SfxId::WAVE_ANNOUNCE);
     lastAnnouncedWave = wave;
 
@@ -482,7 +484,7 @@ void InitEnemies() {
     waveAnnouncement = 0.0f;
     currentWave = 1;
     waveElapsed = 0.0f;
-    currentWaveDuration = WAVE_DURATION;
+    currentWaveDuration = GetRiftWaveDuration(1);
     asteroidFieldActive = false;
     pendingSpawn.active = false;
     InitPickups();
