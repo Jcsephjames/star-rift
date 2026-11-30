@@ -7,7 +7,7 @@ std::vector<Laser*> activeLasers;
 void InitLasers() {
     activeLasers.clear();
 }
-void FireSingleLaser(Vector2 shipCenter, float directionDegrees, float shotSpeed, Vector2 laserSize, const std::vector<Vector2>& laserOffsets, int damage, bool fromEnemy) {
+void FireSingleLaser(Vector2 shipCenter, float directionDegrees, float shotSpeed, Vector2 laserSize, const std::vector<Vector2>& laserOffsets, int damage, float range, bool fromEnemy) {
     float angleRad = (directionDegrees - 90.0f) * DEG2RAD;
     Vector2 dir = { cosf(angleRad), sinf(angleRad) };
 
@@ -20,7 +20,7 @@ void FireSingleLaser(Vector2 shipCenter, float directionDegrees, float shotSpeed
             shipCenter.x + rotatedOffset.x,
             shipCenter.y + rotatedOffset.y
         };
-        activeLasers.push_back(new Laser(spawnPos, dir, shotSpeed, laserSize, damage, fromEnemy));
+        activeLasers.push_back(new Laser(spawnPos, dir, shotSpeed, laserSize, damage, range, fromEnemy));
     }
 
     PlaySfx(fromEnemy ? SfxId::ENEMY_LASER_FIRE : SfxId::LASER_FIRE);
@@ -28,9 +28,7 @@ void FireSingleLaser(Vector2 shipCenter, float directionDegrees, float shotSpeed
 void UpdateLasers(float deltaTime) {
     for (int i = 0; i < activeLasers.size(); ) {
         Laser* laser = activeLasers[i];
-        laser->Update(deltaTime);
-
-        if (laser->IsOffScreen()) {
+        if (!laser->Update(deltaTime) || laser->IsOffScreen()) {
             delete laser;
             activeLasers.erase(activeLasers.begin() + i);
         } else {

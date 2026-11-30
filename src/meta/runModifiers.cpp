@@ -56,7 +56,7 @@ float GetEffectiveShotCooldown() {
 }
 
 float GetPrimaryFireRateScale(bool braking) {
-    return braking ? (runMods.brakeBarrage ? 0.50f : 0.25f) : 1.0f;
+    return braking ? (runMods.brakeBarrage ? 0.75f : 0.50f) : 1.0f;
 }
 
 float GetEffectiveSpeed() {
@@ -124,6 +124,7 @@ void UpdatePassiveLaser(float deltaTime) {
         player.ship.laserSize,
         player.ship.laserOffsets,
         passiveDamage,
+        player.ship.laserRange,
         false
     );
 }

@@ -2,6 +2,7 @@
 #define LASER_HPP
 
 #include <raylib.h>
+#include <algorithm>
 #include <cmath>
 #include <vector>
 #include "ship.hpp"
@@ -16,14 +17,24 @@ class Laser {
         int damage;
         bool fromEnemy;
         Color color;
+
+    private:
+        float rangeRemaining;
+
+    public:
     
-        Laser(Vector2 pos, Vector2 dir, float shotSpeed, Vector2 laserSize, int dmg, bool enemyLaser = false)
+        Laser(Vector2 pos, Vector2 dir, float shotSpeed, Vector2 laserSize, int dmg, float range, bool enemyLaser = false)
         : position(pos), direction(dir), speed(shotSpeed), size(laserSize), damage(dmg),
-          fromEnemy(enemyLaser), color(enemyLaser ? (Color){255, 140, 0, 255} : RED) {}
+          fromEnemy(enemyLaser), color(enemyLaser ? (Color){255, 140, 0, 255} : RED), rangeRemaining(range) {}
     
-        void Update(float delta) {
-            position.x += direction.x * speed * delta;
-            position.y += direction.y * speed * delta;
+        bool Update(float delta) {
+            if (rangeRemaining <= 0.0f) return false;
+            const float step = std::min(speed * delta, rangeRemaining);
+            position.x += direction.x * step;
+            position.y += direction.y * step;
+            rangeRemaining -= step;
+            // Leave the endpoint available for collision checks this frame.
+            return true;
         }
     
         void Draw() const;

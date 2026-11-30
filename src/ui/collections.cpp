@@ -129,7 +129,7 @@ void Collections::Draw() const {
     DrawText(headerLine, (int)panelX + panelWidth / 2 - MeasureText(headerLine, 14) / 2, contentY, 14, LIGHTGRAY);
     contentY += 26;
 
-    int cardCount = 4;
+    int cardCount = 5;
     int cardWidth = 130;
     int cardHeight = 52;
     int cardSpacing = 16;
@@ -144,6 +144,8 @@ void Collections::Draw() const {
                  "Speed", ship->speed, (Color){ 35, 35, 48, 255 });
     DrawStatCard({ (float)(cardsStartX + 3 * (cardWidth + cardSpacing)), (float)contentY, (float)cardWidth, (float)cardHeight },
                  "Boost", ship->boostMultiplier, (Color){ 35, 35, 48, 255 });
+    DrawStatCard({ (float)(cardsStartX + 4 * (cardWidth + cardSpacing)), (float)contentY, (float)cardWidth, (float)cardHeight },
+                 "Laser Range", ship->laserRange, (Color){ 35, 35, 48, 255 });
     contentY += cardHeight + 12;
 
     const int panelBottom = (int)(panelY + panelHeight);

@@ -57,7 +57,7 @@ static struct UpgradeDef {
     { 19, "Salvage Tuning", "+25% scrap gained", UpgradeRarity::RARE },
     { 20, "Boost Recovery", "-25% boost stall time", UpgradeRarity::RARE },
 
-    { UPGRADE_BRAKE_BARRAGE, "Brake Barrage", "50% fire rate while braking", UpgradeRarity::RARE },
+    { UPGRADE_BRAKE_BARRAGE, "Brake Barrage", "75% fire rate while braking", UpgradeRarity::RARE },
 
     // Epics
     { 21, "Reflect Matrix", "+20% laser reflect chance", UpgradeRarity::EPIC },

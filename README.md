@@ -72,7 +72,7 @@ Press **C** on the main menu (or **P → Controls** in-game) for the full contro
 | In-game | A / D | Light rotate |
 | In-game | S | Brake |
 | In-game | Left Shift | Boost |
-| In-game | Automatic | Fire lasers (25% rate while braking; 50% with Brake Barrage) |
+| In-game | Automatic | Fire lasers (50% rate while braking; 75% with Brake Barrage) |
 | In-game | P | Pause |
 | In-game | Backspace | Return to menu |
 | Pause menu | W / S | Navigate options |

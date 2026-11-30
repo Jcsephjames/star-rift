@@ -14,6 +14,7 @@ struct ShipStats {
     int shotCooldown;
     int speed;
     int boostMultiplier;
+    int laserRange;
     Texture2D image;
 };
 
@@ -24,7 +25,7 @@ private:
 
     ShipStats* ships[MAX_SHIPS];
 
-    ShipStats* CreateShip(const char* name, Texture2D &texture, int shotPower, int shotCooldown, int speed, int boostMultiplier);
+    ShipStats* CreateShip(const char* name, Texture2D &texture, int shotPower, int shotCooldown, int speed, int boostMultiplier, int laserRange);
 
 public:
     ShipSelection();

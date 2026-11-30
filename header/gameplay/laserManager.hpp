@@ -12,7 +12,7 @@ extern std::vector<Laser*> activeLasers;
 
 void InitLasers();
 
-void FireSingleLaser(Vector2 shipCenter, float directionDegrees, float shotSpeed, Vector2 laserSize, const std::vector<Vector2>& laserOffsets, int damage, bool fromEnemy = false);
+void FireSingleLaser(Vector2 shipCenter, float directionDegrees, float shotSpeed, Vector2 laserSize, const std::vector<Vector2>& laserOffsets, int damage, float range, bool fromEnemy = false);
 void UpdateLasers(float deltaTime);
 void DrawLasers();
 void DestroyEnemyLasers();

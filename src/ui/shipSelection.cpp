@@ -1,5 +1,6 @@
 #include "arcadeInput.hpp"
 #include "shipSelection.hpp"
+#include "ship.hpp"
 #include "textures.hpp"
 #include "globals.hpp"
 #include "unlocks.hpp"
@@ -10,13 +11,14 @@
 #include "raylib.h"
 #include <cstdio>
 
-ShipStats* ShipSelection::CreateShip(const char* name, Texture2D &texture, int shotPower, int shotCooldown, int speed, int boostMultiplier) {
+ShipStats* ShipSelection::CreateShip(const char* name, Texture2D &texture, int shotPower, int shotCooldown, int speed, int boostMultiplier, int laserRange) {
     ShipStats* ship = new ShipStats;
     ship->name = name;
     ship->shotPower = shotPower;
     ship->shotCooldown = shotCooldown;
     ship->speed = speed;
     ship->boostMultiplier = boostMultiplier;
+    ship->laserRange = laserRange;
     ship->image = texture;
     return ship;
 }
@@ -50,15 +52,15 @@ void ShipSelection::SetInitialShip(int index) {
 }
 
 void ShipSelection::InitShips() {
-    ships[0] = CreateShip("X-Wing", xWing, 6, 6, 6, 7);
-    ships[1] = CreateShip("Y-Wing", yWing, 7, 5, 5, 6);
-    ships[2] = CreateShip("TIE Fighter", tieFighter, 5, 8, 7, 8);
-    ships[3] = CreateShip("TIE Bomber", tieBomber, 8, 5, 4, 6);
-    ships[4] = CreateShip("Star Fighter", starWarsFighterOne, 8, 5, 5, 5);
-    ships[5] = CreateShip("A-Wing", shiptwo, 5, 10, 7, 7);
-    ships[6] = CreateShip("Death Fighter", deathFighter, 6, 9, 8, 9);
-    ships[7] = CreateShip("Shlasher", shlasher, 6, 7, 6, 8);
-    ships[8] = CreateShip("Falcon", falcon, 10, 6, 4, 10);
+    ships[0] = CreateShip("X-Wing", xWing, 6, 6, 6, 7, (int)XWingShip.laserRange);
+    ships[1] = CreateShip("Y-Wing", yWing, 7, 5, 5, 6, (int)YWingShip.laserRange);
+    ships[2] = CreateShip("TIE Fighter", tieFighter, 5, 8, 7, 8, (int)TieFighterShip.laserRange);
+    ships[3] = CreateShip("TIE Bomber", tieBomber, 8, 5, 4, 6, (int)TieBomberShip.laserRange);
+    ships[4] = CreateShip("Star Fighter", starWarsFighterOne, 8, 5, 5, 5, (int)StarWarsFighterOneShip.laserRange);
+    ships[5] = CreateShip("A-Wing", shiptwo, 5, 10, 7, 7, (int)ShipTwoShip.laserRange);
+    ships[6] = CreateShip("Death Fighter", deathFighter, 6, 9, 8, 9, (int)DeathFighterShip.laserRange);
+    ships[7] = CreateShip("Shlasher", shlasher, 6, 7, 6, 8, (int)ShlasherShip.laserRange);
+    ships[8] = CreateShip("Falcon", falcon, 10, 6, 4, 10, (int)FalconShip.laserRange);
 }
 
 void ShipSelection::Update() {
@@ -123,7 +125,7 @@ void ShipSelection::Draw() const {
     }
 #endif
     // Layout
-    int cardCount = 4;
+    int cardCount = 5;
     int cardWidth = 120;
     int cardHeight = 70;
     int cardSpacing = 20;
@@ -135,6 +137,7 @@ void ShipSelection::Draw() const {
     DrawStatCard({ (float)(startX + (cardWidth + cardSpacing)), (float)cardsY, (float)cardWidth, (float)cardHeight }, "Lazer-Rate", selected->shotCooldown, DARKGRAY);
     DrawStatCard({ (float)(startX + 2 * (cardWidth + cardSpacing)), (float)cardsY, (float)cardWidth, (float)cardHeight }, "Speed", selected->speed, DARKGRAY);
     DrawStatCard({ (float)(startX + 3 * (cardWidth + cardSpacing)), (float)cardsY, (float)cardWidth, (float)cardHeight }, "Boost", selected->boostMultiplier, DARKGRAY);
+    DrawStatCard({ (float)(startX + 4 * (cardWidth + cardSpacing)), (float)cardsY, (float)cardWidth, (float)cardHeight }, "Laser Range", selected->laserRange, DARKGRAY);
 
     RiftDifficulty difficulty = GetDifficulty();
     const char* diffLabel = GetDifficultyTag(difficulty)[0] == '\0'

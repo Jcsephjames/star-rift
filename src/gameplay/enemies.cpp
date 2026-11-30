@@ -628,6 +628,7 @@ static void FireEnemyLaser(Enemy* enemy, float fireDirection, bool triggerReposi
         enemy->ship.laserSize,
         enemy->ship.laserOffsets,
         enemy->ship.damage,
+        enemy->ship.laserRange,
         true
     );
     enemy->timeSinceLastShot = 0.0f;
@@ -1118,6 +1119,7 @@ static void CheckEnemyLaserPlayerCollisions(float deltaTime) {
                     player.ship.laserSize,
                     player.ship.laserOffsets,
                     GetEffectiveDamage(),
+                    player.ship.laserRange,
                     false
                 );
                 SpawnFloatingText(player.position, "Reflect!", (Color){ 120, 200, 255, 255 });

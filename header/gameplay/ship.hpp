@@ -21,6 +21,7 @@ public:
     float boost;
     int damage;
     float shotSpeed;
+    float laserRange = 0.0f; // World units from the muzzle.
     float shotCooldown;
     float maxBoost;
 
@@ -47,7 +48,7 @@ public:
     Ship() = default;
 
     Ship(const std::string& name, ShipAllegiance allegiance, Texture2D texture, float scale, float speed, float boost,
-         int damage, float shotSpeed, float shotCooldown,
+         int damage, float shotSpeed, float shotCooldown, float laserRange,
          Vector2 laserSize, std::vector<Vector2> laserOffsets, float maxBoost,
          float playerCollisionReductionArc = 0.0f, float enemyCollisionReductionArc = 0.0f,
          bool playerCollisionReductionFromFront = true, bool enemyCollisionReductionFromFront = true,

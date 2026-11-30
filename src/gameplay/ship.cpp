@@ -12,14 +12,14 @@ bool debugMessage = false; // Global variable to control debug message output
 
 // Constructor definition
 Ship::Ship(const std::string& name, ShipAllegiance allegiance, Texture2D texture, float scale, float speed, float boost,
-           int damage, float shotSpeed, float shotCooldown,
+           int damage, float shotSpeed, float shotCooldown, float laserRange,
            Vector2 laserSize, std::vector<Vector2> laserOffsets, float maxBoost,
            float playerCollisionReductionArc, float enemyCollisionReductionArc,
            bool playerCollisionReductionFromFront, bool enemyCollisionReductionFromFront,
            float playerCollisionDamageReduction, float enemyCollisionDamageReduction,
            bool flipOnControl, bool hasLasers, float meleeDamageMultiplier)
     : name(name), allegiance(allegiance), texture(texture), scale(scale), speed(speed), boost(boost),
-      damage(damage), shotSpeed(shotSpeed), shotCooldown(shotCooldown),
+      damage(damage), shotSpeed(shotSpeed), laserRange(laserRange), shotCooldown(shotCooldown),
       laserSize(laserSize), laserOffsets(laserOffsets), maxBoost(maxBoost),
       playerCollisionReductionArc(playerCollisionReductionArc),
       enemyCollisionReductionArc(enemyCollisionReductionArc),
@@ -81,7 +81,7 @@ void Ship::TryAutoFire(float& timeSinceLastShot, float effectiveCooldown, Vector
     if (timeSinceLastShot < effectiveCooldown) return;
 
     timeSinceLastShot = 0.0f;
-    FireSingleLaser(position, direction, shotSpeed, laserSize, laserOffsets, damage);
+    FireSingleLaser(position, direction, shotSpeed, laserSize, laserOffsets, damage, laserRange);
 }
 
 void Ship::ApplyControlMechanics(float& direction) const {
@@ -152,34 +152,34 @@ Ship DeathStarShip;
 //laserSize(laserSize), laserOffsets(laserOffsets), maxBoost(maxBoost)
 
 void InitShips() {
-    XWingShip = Ship("X-Wing", ShipAllegiance::REBELLION, xWing, 1.0f, 200.0f, 1.4f, 10, 600.0f, 0.4f,
+    XWingShip = Ship("X-Wing", ShipAllegiance::REBELLION, xWing, 1.0f, 200.0f, 1.4f, 10, 600.0f, 0.4f, 600.0f,
         {4, 10}, { {-10 , 10}, {-10 , -10} }, 250.0f);
 
-    YWingShip = Ship("Y-Wing", ShipAllegiance::REBELLION, yWing, 1.0f, 180.0f, 1.2f, 12, 500.0f, 0.5f,
+    YWingShip = Ship("Y-Wing", ShipAllegiance::REBELLION, yWing, 1.0f, 180.0f, 1.2f, 12, 500.0f, 0.5f, 780.0f,
         {3, 12}, { {-10 , 6}, {-10 , -6} }, 300.0f);
 
-    TieFighterShip = Ship("TIE Fighter", ShipAllegiance::EMPIRE, tieFighter, 1.0f, 230.0f, 1.6f, 8, 750.0f, 0.25f,
+    TieFighterShip = Ship("TIE Fighter", ShipAllegiance::EMPIRE, tieFighter, 1.0f, 230.0f, 1.6f, 8, 750.0f, 0.25f, 510.0f,
         {3, 15}, { {-10 , 2 }, { -10 , -2 } }, 375.0f);
 
-    DeathFighterShip = Ship("Death Fighter", ShipAllegiance::EMPIRE, deathFighter, 1.0f, 250.0f, 1.8f, 10, 800.0f, 0.225f,
+    DeathFighterShip = Ship("Death Fighter", ShipAllegiance::EMPIRE, deathFighter, 1.0f, 250.0f, 1.8f, 10, 800.0f, 0.225f, 560.0f,
         {5, 20}, { {-10 , 2 }, { -10 , -2 } , { 0, 0 }}, 500.0f);
 
-    TieBomberShip = Ship("TIE Bomber", ShipAllegiance::EMPIRE, tieBomber, 1.0f, 175.0f, 1.3f, 14, 550.0f, 0.45f,
+    TieBomberShip = Ship("TIE Bomber", ShipAllegiance::EMPIRE, tieBomber, 1.0f, 175.0f, 1.3f, 14, 550.0f, 0.45f, 720.0f,
         {5, 14}, { {-10 , 8 }, { -10 , -8 } }, 350.0f);
 
-    StarWarsFighterOneShip = Ship("Star Fighter", ShipAllegiance::REBELLION, starWarsFighterOne, 1.0f, 180.0f, 1.2f, 16, 600.0f, 0.5f,
+    StarWarsFighterOneShip = Ship("Star Fighter", ShipAllegiance::REBELLION, starWarsFighterOne, 1.0f, 180.0f, 1.2f, 16, 600.0f, 0.5f, 690.0f,
         {4, 8}, { { -5 , 4 }, { -5 , -4 } }, 225.0f);
     
-    ShlasherShip = Ship("Shlasher", ShipAllegiance::EMPIRE, shlasher, 1.0f, 210.0f, 1.5f, 10, 700.0f, 0.3f,
+    ShlasherShip = Ship("Shlasher", ShipAllegiance::EMPIRE, shlasher, 1.0f, 210.0f, 1.5f, 10, 700.0f, 0.3f, 320.0f,
         {4, 12}, std::vector<Vector2>{ { -5, 0 } }, 400.0f, 180.0f, 180.0f, true, true, 0.8f, 0.8f,
         false, false, 1.35f);
 
-    FalconShip = Ship("Falcon", ShipAllegiance::REBELLION, falcon, 1.0f, 160.0f, 2.2f, 20, 850.0f, 0.4f,
+    FalconShip = Ship("Falcon", ShipAllegiance::REBELLION, falcon, 1.0f, 160.0f, 2.2f, 20, 850.0f, 0.4f, 850.0f,
         {5, 20}, std::vector<Vector2>{ {5, 10} }, 99999.9f );
 
-    ShipTwoShip = Ship("A-Wing", ShipAllegiance::REBELLION, shiptwo, 1.0f, 215.0f, 1.5f, 7, 720.0f, 0.12f,
+    ShipTwoShip = Ship("A-Wing", ShipAllegiance::REBELLION, shiptwo, 1.0f, 215.0f, 1.5f, 7, 720.0f, 0.12f, 460.0f,
         {3, 9}, { { -8 , 3 }, { -8 , -3 } }, 325.0f, 0.0f, 0.0f, true, true, 0.0f, 0.0f, true);
 
-    DeathStarShip = Ship("Death Star", ShipAllegiance::EMPIRE, deathStar, 2.5f, 25.0f, 1.0f, 18, 500.0f, 4.5f,
+    DeathStarShip = Ship("Death Star", ShipAllegiance::EMPIRE, deathStar, 2.5f, 25.0f, 1.0f, 18, 500.0f, 4.5f, 1050.0f,
         {8, 28}, { { 0, 35 }, { -22, 20 }, { 22, 20 } }, 99999.9f, 360.0f, 360.0f, true, true, 0.85f, 0.85f);
 }
