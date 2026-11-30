@@ -26,6 +26,7 @@ struct Asteroid {
     Vector2 position;
     Vector2 velocity;
     AsteroidSize size;
+    float radius;
 
     float rotation;
     float rotationSpeed;
@@ -35,7 +36,7 @@ extern Asteroid asteroids[MAX_ASTEROIDS];
 
 int CountActiveAsteroids();
 int GetAsteroidsCleared();
-float GetAsteroidRadius(AsteroidSize size);
+
 void CheckAsteroidsVictory();
 
 void InitAsteroids();

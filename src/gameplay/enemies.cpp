@@ -576,7 +576,7 @@ static bool ComputeAsteroidAvoidance(const Enemy* enemy, float desiredAngle, flo
         Vector2 toAsteroidDir = Vector2Scale(toAsteroid, 1.0f / dist);
         if (Vector2DotProduct(forward, toAsteroidDir) < ASTEROID_AVOID_FORWARD_DOT) continue;
 
-        float astRadius = GetAsteroidRadius(asteroid.size);
+        float astRadius = asteroid.radius;
         float detectRange = ASTEROID_AVOID_BASE_MARGIN + astRadius + enemy->radius;
         if (dist >= detectRange) continue;
 

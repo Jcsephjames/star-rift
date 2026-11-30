@@ -111,7 +111,7 @@ static void CheckAsteroidYBounds(int index) {
     Asteroid* asteroid = &asteroids[index];
     if (!asteroid->active) return;
 
-    float radius = GetAsteroidRadius(asteroid->size);
+    float radius = asteroid->radius;
     float margin = radius + 12.0f;
     if (asteroid->position.y >= -margin && asteroid->position.y <= gameHeight + margin) return;
 
@@ -130,13 +130,13 @@ float GetAsteroidHealth(AsteroidSize size) {
     return 0;
 }
 
-float GetAsteroidRadius(AsteroidSize size) {
+static float RollAsteroidRadius(AsteroidSize size) {
     switch (size) {
-        case SMALL: return 15;
-        case MEDIUM: return 30;
-        case LARGE: return 60;  
+        case SMALL: return GetRandomValue(15, 22);
+        case MEDIUM: return GetRandomValue(25, 38);
+        case LARGE: return GetRandomValue(44, 60);
     }
-    return 0;
+    return 15.0f;
 }
 
 Asteroid CreateAsteroid(Vector2 position, Vector2 velocity, float rotation, float rotationSpeed, AsteroidSize size, float age, float health) {
@@ -149,6 +149,7 @@ Asteroid CreateAsteroid(Vector2 position, Vector2 velocity, float rotation, floa
         .position = position,
         .velocity = velocity,
         .size = size,
+        .radius = RollAsteroidRadius(size),
         .rotation = rotation,
         .rotationSpeed = rotationSpeed
     };
@@ -219,18 +220,19 @@ static void SplitAsteroid(const Asteroid& asteroid, float speedMultiplier) {
     float baseSpeed = (80.0f + parentSpeed * 0.4f) * speedMultiplier;
     float baseAngle = atan2f(asteroid.velocity.y, asteroid.velocity.x);
     float spread = DEG2RAD * GetRandomValue(70, 130);
-    float childRadius = GetAsteroidRadius(smaller);
 
     for (int s = 0; s < 2; s++) {
         float directionSign = (s == 0) ? -1.0f : 1.0f;
         float angle = baseAngle + directionSign * (spread * 0.5f + DEG2RAD * GetRandomValue(-15, 15));
         float speed = baseSpeed + GetRandomValue(-25, 45);
         Vector2 velocity = { cosf(angle) * speed, sinf(angle) * speed };
-        Vector2 offset = Vector2Scale(Vector2Normalize(velocity), childRadius * 0.6f);
-        Vector2 spawnPos = Vector2Add(asteroid.position, offset);
         float rotationSpeed = static_cast<float>(GetRandomValue(-ASTEROID_ROTATION_MAX, ASTEROID_ROTATION_MAX));
 
-        AddAsteroidAt(spawnPos, velocity, smaller, rotationSpeed);
+        const int child = AddAsteroidAt(asteroid.position, velocity, smaller, rotationSpeed);
+        if (child >= 0) {
+            const Vector2 offset = Vector2Scale(Vector2Normalize(velocity), asteroids[child].radius * 0.6f);
+            asteroids[child].position = Vector2Add(asteroid.position, offset);
+        }
     }
 
     SpawnExplosion(asteroid.position, asteroid.size);
@@ -255,7 +257,7 @@ void AsteroidDraw(Asteroid asteroid) {
     float lineThickness = 1.0f + (asteroid.size + 1) * 1.5f * (speed < 120 ? 1.5f : 1.0f);
 
     int sides = 6;
-    float radius = GetAsteroidRadius(asteroid.size);
+    float radius = asteroid.radius;
     Color color;
 
     switch (asteroid.size) {
@@ -343,7 +345,7 @@ void CheckLaserAsteroidCollisions() {
             Asteroid& asteroid = asteroids[j];
             if (!asteroid.active) continue;
 
-            float radius = GetAsteroidRadius(asteroid.size);
+            float radius = asteroid.radius;
             if (CheckCollisionPointCircle(laser->position, asteroid.position, radius)) {
                 asteroid.health -= laser->damage;
                 asteroid.hitFlashTimer = 0.15f;
@@ -383,8 +385,8 @@ void CheckAsteroidAsteroidCollisions() {
             if (!a2.active) continue;
             if (a1.age < 0.5f || a2.age < 0.5f) continue;
 
-            float r1 = GetAsteroidRadius(a1.size);
-            float r2 = GetAsteroidRadius(a2.size);
+            float r1 = a1.radius;
+            float r2 = a2.radius;
             float distance = Vector2Distance(a1.position, a2.position);
 
             if (distance < r1 + r2) {
@@ -443,7 +445,7 @@ void CheckAsteroidPlayerCollisions(float deltaTime) {
         Asteroid& asteroid = asteroids[i];
         if (!asteroid.active) continue;
 
-        float radius = GetAsteroidRadius(asteroid.size);
+        float radius = asteroid.radius;
         float totalRadius = radius + player.radius;
         float distance = Vector2Distance(asteroid.position, player.position);
 
@@ -487,7 +489,7 @@ void CheckAsteroidEnemyCollisions(float deltaTime) {
         Asteroid& asteroid = asteroids[i];
         if (!asteroid.active) continue;
 
-        float asteroidRadius = GetAsteroidRadius(asteroid.size);
+        float asteroidRadius = asteroid.radius;
         float asteroidSpeed = Vector2Length(asteroid.velocity);
 
         for (int j = 0; j < MAX_ENEMIES; j++) {
