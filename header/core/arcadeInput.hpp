@@ -31,6 +31,6 @@ inline float PadTurnRate(float standardRate, float precisionRate) {
         ? precisionRate : standardRate;
     if (x > deadZone) return rate * (x - deadZone) / (1.0f - deadZone);
     if (x < -deadZone) return rate * (x + deadZone) / (1.0f - deadZone);
-    return (IsGamepadButtonDown(pad, GAMEPAD_BUTTON_LEFT_FACE_RIGHT) ? precisionRate : 0.0f)
-         - (IsGamepadButtonDown(pad, GAMEPAD_BUTTON_LEFT_FACE_LEFT) ? precisionRate : 0.0f);
+    return (IsGamepadButtonDown(pad, GAMEPAD_BUTTON_LEFT_FACE_RIGHT) ? standardRate : 0.0f)
+         - (IsGamepadButtonDown(pad, GAMEPAD_BUTTON_LEFT_FACE_LEFT) ? standardRate : 0.0f);
 }

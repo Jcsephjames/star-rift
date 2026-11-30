@@ -58,9 +58,8 @@ void Player::playerRotation(float deltaTime)
             direction += lightrotation * deltaTime; // light Rotate right
         }
     
-        constexpr float standardStickTurnRate = 240.0f; // degrees per second
-        constexpr float precisionStickTurnRate = 175.0f;
-        direction += PadTurnRate(standardStickTurnRate, precisionStickTurnRate) * deltaTime;
+        constexpr float precisionStickTurnRate = 120.0f; // degrees per second
+        direction += PadTurnRate(lightrotation, precisionStickTurnRate) * deltaTime;
 
         // Keep direction in [0, 360)
         if (direction >= 360.0f) direction -= 360.0f;
