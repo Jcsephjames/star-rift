@@ -1,6 +1,6 @@
 # Star Rift
 
-**v1.1 development branch** — A top-down space shooter built with [raylib](https://www.raylib.com/) (C++17). Fight through escalating rift waves, draft run upgrades from scrap, survive asteroid fields, defeat faction bosses and the Death Star, then spend credits on ships and hangar upgrades.
+**v1.1** — A top-down space shooter built with [raylib](https://www.raylib.com/) (C++17). Fight through escalating rift waves, draft run upgrades from scrap, survive asteroid fields, defeat faction bosses and the Death Star, then spend credits on ships and hangar upgrades.
 
 ## Requirements
 
@@ -217,7 +217,7 @@ The save includes credits, unlocked ships, hangar upgrades, high scores, per-shi
 
 ## Version History
 
-- **v1.1 (in development)** — Arcade X-Wing art, a scalable 16:9 fullscreen arena, readable HUD and draft text, gamepad support with macOS mappings for the 8BitDo Ultimate 2C, braking fire with the Rare Brake Barrage upgrade, tougher boss encounters, a pixel Death Star, wave countdowns and clearer boost visuals and audio.
+- **v1.1** — Arcade X-Wing art, scalable 16:9 fullscreen, macOS gamepad mappings for the 8BitDo Ultimate 2C, brake fire and Brake Barrage, bombs, tougher boss encounters, and a pixel Death Star. Regular waves favour ship combat, while dedicated asteroid fields retain their spawn rates. Travel is slower and fresh asteroids spawn farther from the player. Retro and Classic draft decks have baked-in text, selection feedback, and dedicated Legendary audio. Development builds can log local playtest runs.
 
 - **v1.0** — Initial release: Rift Fight with card draft, boss waves, Death Star finale, endless mode; Asteroids Mode with three victory paths; eight hangar upgrades; nine unlockable ships; three difficulty tiers; pause menu and run summary; persistent credits and run history.
 
