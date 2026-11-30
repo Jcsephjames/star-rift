@@ -1084,8 +1084,7 @@ static void CheckLaserEnemyCollisions() {
                 SpawnLaserImpact(laser->position);
 
                 if (enemy.health <= 0.0f) {
-                    const Vector2 labelPos = {enemy.position.x, enemy.position.y + (tailshot ? 25.0f : 0.0f)};
-                    SpawnFloatingText(labelPos, "BLASTED!", {125, 225, 255, 255});
+                    SpawnFloatingText(enemy.position, "BLASTED!", {125, 225, 255, 255});
                     HandleEnemyDeath(enemy);
                 }
 

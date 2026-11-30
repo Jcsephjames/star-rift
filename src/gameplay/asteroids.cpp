@@ -181,7 +181,7 @@ static void DestroyAsteroidAt(int index) {
         asteroidsCleared++;
         const int points = asteroid.size == SMALL ? 10 : asteroid.size == MEDIUM ? 20 : 30;
         currentRun.score += points;
-        SpawnFloatingText({asteroid.position.x, asteroid.position.y + 25.0f}, TextFormat("+%d", points), {130, 225, 255, 255});
+        SpawnFloatingText(asteroid.position, TextFormat("+%d", points), {130, 225, 255, 255});
         CheckAsteroidsVictory();
     }
 }

@@ -191,7 +191,25 @@ void SpawnHealingText(Vector2 position, float gainedHP) {
     SpawnFloatingText(position, TextFormat("+%.3g HP", gainedHP), {105, 255, 159, 255});
 }
 
+static constexpr int FLOATING_TEXT_SIZE = 22;
+static constexpr float FLOATING_TEXT_SPACING = 14.0f;
+
 void SpawnFloatingText(Vector2 position, const char* text, Color color) {
+    // Keep nearby callouts in one tight stack, with at most 40% line overlap.
+    // Every line drifts at the same speed, so this spacing stays intact.
+    const float halfWidth = ArcadeWidth(text, FLOATING_TEXT_SIZE) * 0.5f;
+    for (int pass = 0; pass < MAX_FLOATING_TEXTS; ++pass) {
+        bool moved = false;
+        for (const auto& label : floatingTexts) {
+            if (!label.active) continue;
+            const float combinedWidth = halfWidth + ArcadeWidth(label.text, FLOATING_TEXT_SIZE) * 0.5f;
+            if (fabsf(position.x - label.position.x) >= combinedWidth + 2.0f) continue;
+            if (fabsf(position.y - label.position.y) >= FLOATING_TEXT_SPACING) continue;
+            position.y = label.position.y + FLOATING_TEXT_SPACING;
+            moved = true;
+        }
+        if (!moved) break;
+    }
     for (int i = 0; i < MAX_FLOATING_TEXTS; i++) {
         if (floatingTexts[i].active) continue;
 
@@ -224,7 +242,7 @@ void DrawFloatingTexts() {
         if (!label->active) continue;
 
         float alpha = label->lifetime / label->maxLifetime;
-        int fontSize = 22;
+        const int fontSize = FLOATING_TEXT_SIZE;
         int textWidth = ArcadeWidth(label->text, fontSize);
         const int x = int(label->position.x - textWidth / 2.0f);
         const int y = int(label->position.y);
