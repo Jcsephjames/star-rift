@@ -58,7 +58,7 @@ void Collections::DrawShipThumbnail(int index, int x, int y, int size) const {
     int imgY = y + (size - imgH) / 2;
 
     Color tint = unlocked ? WHITE : (Color){ 100, 100, 100, 200 };
-    DrawTextureEx(ship->image, (Vector2){ (float)imgX, (float)imgY }, 0.0f, scale, tint);
+    DrawTextureEx(StyledShipTexture(ship->image), (Vector2){ (float)imgX, (float)imgY }, 0.0f, scale, tint);
 
     if (!unlocked) {
         DrawRectangle((float)x, (float)y, (float)size, (float)size, (Color){ 0, 0, 0, 100 });
@@ -84,7 +84,7 @@ void Collections::DrawShipPreview(int centerX, int centerY) const {
     int imgY = centerY - imgH / 2;
 
     Color tint = unlocked ? WHITE : (Color){ 120, 120, 120, 220 };
-    DrawTextureEx(ship->image, (Vector2){ (float)imgX, (float)imgY }, 0.0f, scale, tint);
+    DrawTextureEx(StyledShipTexture(ship->image), (Vector2){ (float)imgX, (float)imgY }, 0.0f, scale, tint);
 
     if (!unlocked) {
         DrawRectangle((float)imgX, (float)imgY, (float)imgW, (float)imgH, (Color){ 0, 0, 0, 110 });

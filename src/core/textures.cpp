@@ -17,6 +17,37 @@ Texture2D starRift;
 Texture2D collections;
 Texture2D settings;
 Texture2D selection;
+ShipStyle shipStyle = ShipStyle::Retro;
+
+static struct ShipTexturePair {
+    Texture2D* base;
+    const char* retroPath;
+    const char* classicPath;
+    Texture2D alternative;
+    bool baseIsRetro;
+} fleet[] = {
+    {&xWing, nullptr, "texture/xWing-classic.png", {}, true},
+    {&yWing, "texture/retro/YWing.png", nullptr, {}, false},
+    {&tieFighter, "texture/retro/tieFighter.png", nullptr, {}, false},
+    {&tieBomber, "texture/retro/TIE Bomber.png", nullptr, {}, false},
+    {&starWarsFighterOne, "texture/retro/starFighterShipOne.png", nullptr, {}, false},
+    {&shiptwo, "texture/retro/SHIPTWO.png", nullptr, {}, false},
+    {&deathFighter, "texture/retro/DarthFighter.png", nullptr, {}, false},
+    {&shlasher, "texture/retro/Shlasher.png", nullptr, {}, false},
+    {&falcon, "texture/retro/falcon.png", nullptr, {}, false},
+    {&deathStar, nullptr, "texture/deathStar-classic.png", {}, true},
+};
+
+Texture2D StyledShipTexture(Texture2D base) {
+    if (!base.id) return base;
+    for (const auto& entry : fleet) {
+        if (entry.base->id != base.id) continue;
+        const bool wantRetro = shipStyle == ShipStyle::Retro;
+        if (wantRetro != entry.baseIsRetro && entry.alternative.id) return entry.alternative;
+        break;
+    }
+    return base;
+}
 
 void LoadAllTextures() {
     falcon = LoadTexture("texture/falcon.png");
@@ -29,6 +60,10 @@ void LoadAllTextures() {
     tieBomber = LoadTexture("texture/TIE Bomber.png");
     shiptwo = LoadTexture("texture/SHIPTWO.png");
     deathStar = LoadTexture("texture/deathStar.png");
+
+    for (auto& entry : fleet) {
+        entry.alternative = LoadTexture(entry.baseIsRetro ? entry.classicPath : entry.retroPath);
+    }
 
     starRift = LoadTexture("texture/StarRift.png");
     collections = LoadTexture("texture/Collections300.png");
@@ -55,6 +90,10 @@ void LoadAllTextures() {
 }
 
 void UnloadAllTextures() {
+    for (auto& entry : fleet) {
+        if (entry.alternative.id) UnloadTexture(entry.alternative);
+        entry.alternative = {};
+    }
     UnloadTexture(falcon);
     UnloadTexture(xWing);
     UnloadTexture(yWing);

@@ -1,5 +1,6 @@
 #include "enemies.hpp"
 #include "arcadeText.hpp"
+#include "textures.hpp"
 #include "audio.hpp"
 #include <cmath>
 #include <vector>
@@ -1470,7 +1471,7 @@ void EnemyDrawAll() {
             DrawEnemyTelegraph(enemy);
         }
 
-        Texture2D texture = enemy.ship.texture;
+        Texture2D texture = StyledShipTexture(enemy.ship.texture);
         float scale = enemy.ship.scale;
         Rectangle sourceRec = { 0.0f, 0.0f, (float)texture.width, (float)texture.height };
         Rectangle destRec = {

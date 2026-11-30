@@ -33,7 +33,7 @@ STAR_RIFT_RELEASE=1 make build
 
 ### Gamepad
 
-If raylib recognises your controller, use the left stick (or D-pad Left/Right) for slow turns. Hold LT while steering with the left stick to turn quickly. Push the right stick up to boost or down to brake. Press Start to pause. Firing stays automatic for laser-equipped ships. For ships with a quick turn, use the top face button. Use the D-pad to navigate, A to confirm, and B to go back. On the run summary, X restarts. Press Y on the main menu to open the gamepad controls. Hangar purchases and settings adjustments still use the keyboard.
+If raylib recognises your controller, use the left stick (or D-pad Left/Right) for slow turns. Hold LT while steering with the left stick to turn quickly. Push the right stick up to boost or down to brake. Press Start to pause. Firing stays automatic for laser-equipped ships. For ships with a quick turn, use the top face button. Use the D-pad to navigate, A to confirm, and B to go back. On the run summary, X restarts. Press Y on the main menu to open the gamepad controls. The D-pad also works in Settings; Hangar purchases still use the keyboard.
 
 ## Project Layout
 
@@ -187,6 +187,8 @@ Review your last 10 runs for Rift Fight and Asteroids (separate tabs).
 - **Asteroids** entries show ship, score, scrap, time, **SECTOR SECURED** tag, and credits
 
 ### Settings
+
+**Style** switches all ship art between **Retro** (default) and **Classic** (original art, including a size-matched Death Star). It is saved automatically and does not change flight or hitboxes. Use Left/Right or the D-pad on the Style row.
 
 Adjust Y wrapping, direction pointer, master/SFX/music volume, and mute. Press **`** (grave) to toggle debug mode, which reveals dev-only options (spawn toggles, ship picker, enemy debug). Debug options are hidden in release builds (`STAR_RIFT_RELEASE=1 make build`).
 

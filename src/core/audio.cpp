@@ -252,15 +252,28 @@ static Wave GenGameAmbientWave() {
 }
 
 static Wave GenBoostStall() {
-    constexpr float duration = 0.42f;
-    return MakeProceduralWave(int(SAMPLE_RATE * duration), duration, [](float t, float length) {
-        const float progress = t / length;
-        const float envelope = fminf(1.0f, t / 0.012f) * (1.0f - progress) * (1.0f - progress);
-        const float phase = 2.0f * PI * (115.0f * t - 90.0f * t * t);
-        const float hiss = 0.23f * sinf(t * 7813.0f + 3.0f * sinf(t * 4387.0f))
-                         + 0.18f * sinf(t * 11431.0f + 4.0f * sinf(t * 5971.0f));
-        return envelope * (0.56f * sinf(phase) + hiss);
-    });
+    constexpr float duration = 1.22f;
+    Wave wave = MakeProceduralWave(int(SAMPLE_RATE * duration), duration, [](float, float) { return 0.0f; });
+    auto* samples = static_cast<short*>(wave.data);
+    unsigned int noiseState = 0xa482539du;
+    float air = 0.0f;
+    for (unsigned int i = 0; i < wave.frameCount; ++i) {
+        const float t = float(i) / SAMPLE_RATE;
+        noiseState = noiseState * 1664525u + 1013904223u;
+        const float white = float(noiseState >> 8) / 8388608.0f - 1.0f;
+        air += (white - air) * 0.08f;
+        const float press = fminf(1.0f, t / 0.025f) * expf(-11.0f * t);
+        const float motor = 0.44f * sinf(2.0f * PI * (96.0f * t - 18.0f * t * t))
+                          + 0.11f * sinf(2.0f * PI * 211.0f * t);
+        const float release = fmaxf(0.0f, t - 0.12f);
+        const float steam = fminf(1.0f, release / 0.055f) * expf(-3.1f * release)
+                          * fminf(1.0f, (duration - t) / 0.15f);
+        const float valveTime = fabsf(t - 0.135f);
+        const float clack = 0.34f * (white + air) * fmaxf(0.0f, 1.0f - valveTime * 160.0f);
+        const float signal = press * motor + steam * (0.32f * white + 0.74f * air) + clack;
+        samples[i] = short(32767.0f * fminf(1.0f, fmaxf(-1.0f, signal)));
+    }
+    return wave;
 }
 
 static Wave (*PROCEDURAL_GENERATORS[(int)SfxId::COUNT])() = {

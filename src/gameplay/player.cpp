@@ -135,6 +135,7 @@ void Player::Update(float deltaTime)
 }
 
 void Player::Draw(float gameWidth, float gameHeight) {
+    const Texture2D art = StyledShipTexture(texture);
     Rectangle sourceRec = { 0.0f, 0.0f, (float)texture.width, (float)texture.height };
     Rectangle destRec = {
         position.x,
@@ -151,7 +152,7 @@ void Player::Draw(float gameWidth, float gameHeight) {
         shipTint = (Color){ 255, 90, 90, 255 };
     }
 
-    DrawTexturePro(texture, sourceRec, destRec, origin, direction, shipTint);
+    DrawTexturePro(art, sourceRec, destRec, origin, direction, shipTint);
     //debugging
     if (debugging) {
         DrawText(TextFormat("Position: (%.2f, %.2f)", position.x, position.y), 10, 20, 20, WHITE);
@@ -172,13 +173,13 @@ void Player::Draw(float gameWidth, float gameHeight) {
     if (position.x < halfWidth) {
         Rectangle ghostDestRec = destRec;
         ghostDestRec.x += gameWidth;
-        DrawTexturePro(texture, sourceRec, ghostDestRec, origin, direction, shipTint);
+        DrawTexturePro(art, sourceRec, ghostDestRec, origin, direction, shipTint);
     }
     // If close to right edge, draw ghost on left side
     else if (position.x > gameWidth - halfWidth) {
         Rectangle ghostDestRec = destRec;
         ghostDestRec.x -= gameWidth;
-        DrawTexturePro(texture, sourceRec, ghostDestRec, origin, direction, shipTint);
+        DrawTexturePro(art, sourceRec, ghostDestRec, origin, direction, shipTint);
     }
     if (bellowY) {
         life -= 0.1f; // Decrease life if below Y threshold

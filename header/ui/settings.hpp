@@ -6,13 +6,15 @@
 #include "globals.hpp"
 #include "textures.hpp"
 #include "saveData.hpp"
+#include "arcadeInput.hpp"
+#include "arcadeText.hpp"
 
 extern Player player;
 
 class Settings {
     private:
-        static constexpr int settingsCount = 11; // Total number of settings options (indices 0–10)
-        int settingsSelection = 2; // Default to first player-facing option (Y Wrapping)
+        static constexpr int settingsCount = 12;
+        int settingsSelection = 11; // Style
 
         static bool IsDevSetting(int index) {
             return index == 0 || index == 1 || index == 4 || index == 5 || index == 6;
@@ -37,9 +39,8 @@ class Settings {
         void MoveSelection(int direction) {
             int next = settingsSelection;
             for (int step = 0; step < settingsCount; step++) {
-                next += direction;
-                if (next >= settingsCount) next = 0;
-                if (next < 0) next = settingsCount - 1;
+                // Style is the first displayed row, followed by the existing options.
+                next = (next + direction + settingsCount) % settingsCount;
                 if (IsSettingVisible(next)) {
                     settingsSelection = next;
                     return;
@@ -59,18 +60,26 @@ class Settings {
                 SaveGameData();
             }
 
-            if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) {
+            if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN)) {
                 MoveSelection(1);
             }
-            if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)) {
+            if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W) || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_UP)) {
                 MoveSelection(-1);
             }
-            if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_A) || IsKeyPressed(KEY_D)) {
+            const bool left = IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)
+                || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT);
+            const bool right = IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)
+                || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT);
+            if (left || right) {
                 switch (settingsSelection)
                 {
+                case 11:
+                    shipStyle = shipStyle == ShipStyle::Retro ? ShipStyle::Classic : ShipStyle::Retro;
+                    SaveGameData();
+                    break;
                 // Debugging toggle
                 case 0:
-                    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+                    if (left) {
                         debugging = false;
                     } else {
                         debugging = true;
@@ -80,11 +89,11 @@ class Settings {
                     break;
                 // Ship type selection
                 case 1:
-                    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+                    if (left) {
                         player.starshipType--;
                         if (player.starshipType < 0) player.starshipType = MAX_SHIPS - 1;
                         player.SetStarshipType(player.starshipType);
-                    } else if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+                    } else if (right) {
                         player.starshipType++;
                         if (player.starshipType >= MAX_SHIPS) player.starshipType = 0;
                         player.SetStarshipType(player.starshipType);
@@ -92,25 +101,25 @@ class Settings {
                     SaveGameData();
                     break;
                 case 2:
-                    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+                    if (left) {
                         yWrapping = false;
-                    } else if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+                    } else if (right) {
                         yWrapping = true;
                     }
                     SaveGameData();
                     break;
                 case 3:
-                    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+                    if (left) {
                         directionPointerOn = false;
-                    } else if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+                    } else if (right) {
                         directionPointerOn = true;
                     }
                     SaveGameData();
                     break;
                 case 4:
-                    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+                    if (left) {
                         asteroidsOn = !asteroidsOn;
-                    } else if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+                    } else if (right) {
                         asteroidsOn = !asteroidsOn;
                     }
                     EnsureSelectionVisible();
@@ -118,10 +127,10 @@ class Settings {
                     break;
                 case 5:
                     if (asteroidsOn){
-                        if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+                        if (left) {
                             asteroidSpawnInterval -= 0.5f;
                             if (asteroidSpawnInterval < 0.5f) asteroidSpawnInterval = 0.5f;
-                        } else if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+                        } else if (right) {
                             asteroidSpawnInterval += 0.5f;
                             if (asteroidSpawnInterval > 10.0f) asteroidSpawnInterval = 10.0f;
                         }
@@ -129,47 +138,47 @@ class Settings {
                     }
                     break;
                 case 6:
-                    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+                    if (left) {
                         enemyDebugging = false;
-                    } else if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+                    } else if (right) {
                         enemyDebugging = true;
                     }
                     SaveGameData();
                     break;
                 case 7:
-                    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+                    if (left) {
                         masterVolume -= 0.1f;
                         if (masterVolume < 0.0f) masterVolume = 0.0f;
-                    } else if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+                    } else if (right) {
                         masterVolume += 0.1f;
                         if (masterVolume > 1.0f) masterVolume = 1.0f;
                     }
                     SaveGameData();
                     break;
                 case 8:
-                    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+                    if (left) {
                         sfxVolume -= 0.1f;
                         if (sfxVolume < 0.0f) sfxVolume = 0.0f;
-                    } else if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+                    } else if (right) {
                         sfxVolume += 0.1f;
                         if (sfxVolume > 1.0f) sfxVolume = 1.0f;
                     }
                     SaveGameData();
                     break;
                 case 9:
-                    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+                    if (left) {
                         musicVolume -= 0.1f;
                         if (musicVolume < 0.0f) musicVolume = 0.0f;
-                    } else if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+                    } else if (right) {
                         musicVolume += 0.1f;
                         if (musicVolume > 1.0f) musicVolume = 1.0f;
                     }
                     SaveGameData();
                     break;
                 case 10:
-                    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+                    if (left) {
                         audioMuted = false;
-                    } else if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+                    } else if (right) {
                         audioMuted = true;
                     }
                     SaveGameData();
@@ -180,7 +189,7 @@ class Settings {
         void Draw() {
 
             Color selectionColor = WHITE;
-            Color nonSelectionColor = DARKGRAY;
+            Color nonSelectionColor = LIGHTGRAY;
 
             Color debuggingColor = (settingsSelection == 0) ? selectionColor : nonSelectionColor;
             Color starshipColor = (settingsSelection == 1) ? selectionColor : nonSelectionColor;
@@ -198,6 +207,11 @@ class Settings {
 
             int y = 150;
             const int lineHeight = 30;
+
+            const char* style = shipStyle == ShipStyle::Retro ? "Style: Retro" : "Style: Classic";
+            DrawArcadeText(style, (gameWidth - ArcadeWidth(style, 23)) / 2, y, 23,
+                settingsSelection == 11 ? GOLD : LIGHTGRAY);
+            y += lineHeight + 8;
 
             if (debugging) {
                 const char* debuggingText = TextFormat("Debugging: %s", debugging ? "ON" : "OFF");

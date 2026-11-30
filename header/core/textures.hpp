@@ -19,5 +19,9 @@ extern Texture2D settings;
 extern Texture2D selection;
 
 
+enum class ShipStyle { Retro, Classic };
+extern ShipStyle shipStyle;
+Texture2D StyledShipTexture(Texture2D base);
+
 void LoadAllTextures();
 void UnloadAllTextures();

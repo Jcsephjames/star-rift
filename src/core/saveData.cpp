@@ -1,4 +1,5 @@
 #include "saveData.hpp"
+#include "textures.hpp"
 #include "globals.hpp"
 #include "unlocks.hpp"
 #include "player.hpp"
@@ -77,6 +78,7 @@ static void MigrateShipLayoutV1() {
 }
 
 void LoadGameData() {
+    shipStyle = ShipStyle::Retro;
     InitDefaultUnlocks();
     InitRunHistory();
 
@@ -139,6 +141,8 @@ void LoadGameData() {
                 sfxVolume = (float)atof(value);
             } else if (strcmp(key, "musicVolume") == 0) {
                 musicVolume = (float)atof(value);
+            } else if (strcmp(key, "shipStyle") == 0) {
+                shipStyle = strcmp(value, "classic") == 0 ? ShipStyle::Classic : ShipStyle::Retro;
             } else if (strcmp(key, "audioMuted") == 0) {
                 audioMuted = (strcmp(value, "1") == 0);
             } else if (TryParseRunHistoryKey(key, value)) {
@@ -238,7 +242,8 @@ void SaveGameData() {
         "masterVolume=%.1f\n"
         "sfxVolume=%.1f\n"
         "musicVolume=%.1f\n"
-        "audioMuted=%d\n",
+        "audioMuted=%d\n"
+        "shipStyle=%s\n",
         saveDebugging,
         saveEnemyDebugging,
         starshipType,
@@ -260,7 +265,8 @@ void SaveGameData() {
         masterVolume,
         sfxVolume,
         musicVolume,
-        audioMuted ? 1 : 0
+        audioMuted ? 1 : 0,
+        shipStyle == ShipStyle::Classic ? "classic" : "retro"
     );
 
     for (int i = 0; i < MAX_SHIPS; i++) {

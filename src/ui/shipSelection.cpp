@@ -157,7 +157,7 @@ void ShipSelection::Draw() const {
         int shipY = screenHeight / 2 - ships[i]->image.height / 2;
         bool unlocked = IsShipUnlocked(i);
         Color tint = unlocked ? WHITE : (Color){ 80, 80, 80, 180 };
-        DrawTexture(ships[i]->image, shipX, shipY, tint);
+        DrawTexture(StyledShipTexture(ships[i]->image), shipX, shipY, tint);
 
         if (!unlocked) {
             DrawRectangle((float)shipX, (float)shipY,
