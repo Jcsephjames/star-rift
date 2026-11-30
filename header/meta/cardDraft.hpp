@@ -30,6 +30,8 @@ inline constexpr int UPGRADE_RANGE_OPTICS = 33;
 inline constexpr int UPGRADE_RANGE_LENS = 34;
 inline constexpr int UPGRADE_RANGE_ARRAY = 35;
 inline constexpr int UPGRADE_RANGE_HORIZON = 36;
+inline constexpr int UPGRADE_BOMB_RACK = 37;
+inline constexpr int UPGRADE_BOMB_BAY = 38;
 
 void DrawUpgradeIcon(int upgradeId, Vector2 center, float size, Color color);
 

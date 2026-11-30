@@ -57,9 +57,14 @@ void InitBombs() {
     bombs.clear();
     pickups.clear();
     const auto& name = player.ship.name;
-    capacity = (name == YWingShip.name || name == TieBomberShip.name) ? 4
+    capacity = (name == YWingShip.name || name == TieBomberShip.name || name == ShlasherShip.name) ? 4
              : (name == ShipTwoShip.name || name == TieFighterShip.name) ? 1 : 2;
     ammo = capacity;
+}
+
+void AddBombCapacity(int slots) {
+    capacity += slots;
+    ammo += slots;
 }
 
 void SpawnBomberPickup(const Ship& ship, Vector2 position) {
@@ -117,10 +122,10 @@ void DrawBombs() {
         const Color tint = ColorLerp(gold, RED, progress);
         DrawCircleLinesV(bomb.position, blastRadius, Fade(tint, 0.4f + progress * 0.45f));
         if (sprite.id) {
-            constexpr float spriteSize = 36.0f;
+            constexpr float spriteWidth = 36.0f, spriteHeight = 18.0f;
             DrawTexturePro(sprite, {0, 0, float(sprite.width), float(sprite.height)},
-                           {bomb.position.x, bomb.position.y, spriteSize, spriteSize},
-                           {spriteSize / 2, spriteSize / 2}, 0, WHITE);
+                           {bomb.position.x, bomb.position.y, spriteWidth, spriteHeight},
+                           {spriteWidth / 2, spriteHeight / 2}, 0, WHITE);
         } else {
             DrawPoly(bomb.position, 6, triggerRadius, 30, tint);
         }

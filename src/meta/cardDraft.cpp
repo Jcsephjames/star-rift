@@ -59,10 +59,12 @@ static struct UpgradeDef {
     { 20, "Boost Recovery", "-25% boost stall time", UpgradeRarity::RARE },
 
     { UPGRADE_RANGE_LENS, "Longshot Lens", "+20% laser range", UpgradeRarity::RARE },
+    { UPGRADE_BOMB_RACK, "Spare Bomb Rack", "+1 bomb capacity and ammo", UpgradeRarity::RARE },
     { UPGRADE_BRAKE_BARRAGE, "Brake Barrage", "75% fire rate while braking", UpgradeRarity::RARE },
 
     // Epics
     { UPGRADE_RANGE_ARRAY, "Sniper Array", "+35% laser range", UpgradeRarity::EPIC },
+    { UPGRADE_BOMB_BAY, "Expanded Bomb Bay", "+2 bomb capacity and ammo", UpgradeRarity::EPIC },
     { 21, "Reflect Matrix", "+20% laser reflect chance", UpgradeRarity::EPIC },
     { 22, "Overdrive Package", "+25% boost regen, -1s stall", UpgradeRarity::EPIC },
     { 23, "Scrap Hoarder", "+40% scrap gained", UpgradeRarity::EPIC },

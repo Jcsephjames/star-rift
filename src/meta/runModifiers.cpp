@@ -1,4 +1,5 @@
 #include "runModifiers.hpp"
+#include "bombs.hpp"
 #include "effects.hpp"
 #include "player.hpp"
 #include "metaProgression.hpp"
@@ -240,6 +241,12 @@ void ApplyRunUpgrade(int upgradeId, UpgradeRarity rarity) {
             runMods.laserDamagePenaltyMult *= 0.90f;
             break;
 
+        case UPGRADE_BOMB_RACK:
+            AddBombCapacity(1);
+            break;
+        case UPGRADE_BOMB_BAY:
+            AddBombCapacity(2);
+            break;
         case UPGRADE_BRAKE_BARRAGE:
             runMods.brakeBarrage = true;
             break;

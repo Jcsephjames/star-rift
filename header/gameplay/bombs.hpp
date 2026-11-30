@@ -7,6 +7,7 @@ struct Enemy;
 inline constexpr Color BOMB_GOLD = {255, 219, 59, 255};
 
 void InitBombs();
+void AddBombCapacity(int slots);
 void UpdateBombs(float deltaTime);
 void DrawBombs();
 void DrawBombHud(float x, float y, float width, float height);
