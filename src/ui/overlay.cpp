@@ -9,6 +9,7 @@
 #include "enemies.hpp"
 #include "asteroids.hpp"
 #include "runModifiers.hpp"
+#include "cardDraft.hpp"
 #include <cstdio>
 
 HealthBar::HealthBar(Vector2 pos, OverlaySize overlaySize)
@@ -327,8 +328,13 @@ ScrapDisplay::ScrapDisplay(Vector2 pos, OverlaySize overlaySize)
 void ScrapDisplay::Draw(int scrap) const
 {
     Color backboxColor = { 35, 35, 35, 150 };
-    DrawRectangle(position.x, position.y, width, height, backboxColor);
-    DrawArcadeText(TextFormat("Scrap: %d", scrap), position.x + 10, position.y + 5, 20, (Color){ 210, 170, 110, 255 });
+    const char* label = enemiesOn && !asteroidsMode
+        ? TextFormat("Scrap: %d / %d", scrap, GetNextDraftScrapTarget())
+        : TextFormat("Scrap: %d", scrap);
+    const float boxWidth = fmaxf(width, ArcadeWidth(label, 20) + 20.0f);
+    const float x = gameWidth - boxWidth - 10.0f;
+    DrawRectangle(x, position.y, boxWidth, height, backboxColor);
+    DrawArcadeText(label, x + 10, position.y + 5, 20, {210, 170, 110, 255});
 }
 
 void HealthBar::Draw(float lifebar) const

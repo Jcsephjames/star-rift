@@ -32,6 +32,7 @@ void DrawUpgradeIcon(int upgradeId, Vector2 center, float size, Color color);
 void InitCardDraft();
 void ResetCardDraftMilestone();
 bool IsCardDraftOpen();
+int GetNextDraftScrapTarget();
 void CheckCardDraftTrigger();
 void UpdateCardDraft();
 void DrawCardDraft();

@@ -291,6 +291,10 @@ void ResetCardDraftMilestone() {
     nextDraftMilestone = SCRAP_PER_DRAFT;
 }
 
+int GetNextDraftScrapTarget() {
+    return nextDraftMilestone;
+}
+
 bool IsCardDraftOpen() {
     return draftOpen;
 }
