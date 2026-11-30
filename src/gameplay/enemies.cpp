@@ -1040,7 +1040,7 @@ static void UpdateEnemyAI(Enemy* enemy, float deltaTime) {
     }
 }
 
-static void HandleEnemyDeath(Enemy& enemy) {
+static void HandleEnemyDeath(Enemy& enemy, bool tailshotKill = false) {
     if (enemy.tier == EnemyTier::DEATH_STAR) {
         SpawnExplosion(enemy.position, LARGE, false);
         SpawnFloatingText(
@@ -1059,8 +1059,9 @@ static void HandleEnemyDeath(Enemy& enemy) {
         sinf(driftRad) * enemy.ship.speed * 0.4f
     };
     SpawnBomberPickup(enemy.ship, enemy.position);
-    SpawnHealthPickup(enemy.position, enemy.healthDrop, driftVelocity);
-    SpawnScrapPickup(enemy.position, GetEnemyScrapDrop(enemy.tier), driftVelocity);
+    const int dropMultiplier = tailshotKill && runMods.rearGunner ? 2 : 1;
+    SpawnHealthPickup(enemy.position, enemy.healthDrop * dropMultiplier, driftVelocity);
+    SpawnScrapPickup(enemy.position, GetEnemyScrapDrop(enemy.tier) * dropMultiplier, driftVelocity);
     enemy.active = false;
     currentRun.score += 1;
     totalShipsDestroyed++;
@@ -1105,7 +1106,7 @@ static void CheckLaserEnemyCollisions() {
 
                 if (enemy.health <= 0.0f) {
                     SpawnFloatingText(enemy.position, "BLASTED!", {125, 225, 255, 255});
-                    HandleEnemyDeath(enemy);
+                    HandleEnemyDeath(enemy, tailshot);
                 }
 
                 laserHit = true;
@@ -1154,7 +1155,7 @@ static void CheckEnemyLaserPlayerCollisions(float deltaTime) {
             }
 
             if (player.damageCooldown <= 0.0f) {
-                player.life -= GetEffectiveLaserDamageTaken((float)laser->damage);
+                player.life -= AbsorbShieldDamage(GetEffectiveLaserDamageTaken((float)laser->damage));
                 player.damageCooldown = 0.6f;
                 SpawnLaserImpact(laser->position);
                 TriggerPlayerHitShake((float)laser->damage);
@@ -1216,7 +1217,7 @@ static void CheckEnemyPlayerCollisions() {
                 player.direction, player.position, enemy.position);
             float damage = baseDamage * damageMult;
             if (damage > 0.0f) {
-                player.life -= GetEffectiveMeleeDamageTaken(damage);
+                player.life -= AbsorbShieldDamage(GetEffectiveMeleeDamageTaken(damage));
                 player.damageCooldown = 0.8f;
                 TriggerPlayerHitShake(damage);
             }

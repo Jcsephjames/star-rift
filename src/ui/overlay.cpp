@@ -494,6 +494,11 @@ void DrawGameOverlay(const Player& player, float life, float boost, bool isStall
         DrawSlidingMeter({(gameWidth - width) / 2.0f, y, width, height}, life, {229, 74, 105, 255}, false);
     }
 
+    if (runMods.pickupShield > 0.0f) {
+        const char* shield = TextFormat("SHIELD %.0f", ceilf(runMods.pickupShield));
+        DrawArcadeText(shield, (gameWidth - ArcadeWidth(shield, 16)) / 2, gameHeight - 72, 16, SKYBLUE);
+    }
+
     if (asteroidsMode) {
         scoreDisplay.DrawWithGoals(score, time, GetAsteroidsCleared());
         scrapDisplay.Draw(scrap);

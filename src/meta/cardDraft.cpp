@@ -34,7 +34,7 @@ static struct UpgradeDef {
     { 0, "Full Repair", "Restore hull to 100%", UpgradeRarity::COMMON },
 
     // Commons
-    { UPGRADE_BLAST_LINING, "Blast Lining", "-20% blast damage taken", UpgradeRarity::COMMON },
+    { UPGRADE_BLAST_LINING, "Blast Lining", "+10% bomb damage\n-10% blast damage taken", UpgradeRarity::COMMON },
     { UPGRADE_COMPOSITE_PLATING, "Composite Plating", "-4% all damage taken", UpgradeRarity::COMMON },
     { UPGRADE_RANGE_OPTICS, "Range Optics", "+10% laser range", UpgradeRarity::COMMON },
     { 1, "Focused Optics", "+10% laser damage", UpgradeRarity::COMMON },
@@ -47,18 +47,17 @@ static struct UpgradeDef {
     { 8, "Magnetic Rig", "+50% pickup range", UpgradeRarity::COMMON },
     { 9, "Reinforced Frame", "+10% max hull", UpgradeRarity::COMMON },
     { 10, "Tailshot Gyro", "+0.5x tailshot damage", UpgradeRarity::COMMON },
-    { 11, "Extended Tanks", "+20 max boost", UpgradeRarity::COMMON },
+    { 11, "Extended Tanks", "+10% max boost", UpgradeRarity::COMMON },
     { 12, "Medkit Tuning", "+50% health pickup heal", UpgradeRarity::COMMON },
 
     // Rares
-    { UPGRADE_BLAST_SHIELDING, "Blast Shielding", "-35% blast damage taken", UpgradeRarity::RARE },
+    { UPGRADE_BLAST_SHIELDING, "Blast Shielding", "+20% bomb damage\n-20% blast damage taken", UpgradeRarity::RARE },
     { UPGRADE_ADAPTIVE_ARMOUR, "Adaptive Armour", "-7% all damage taken", UpgradeRarity::RARE },
-    { 13, "Mirror Plating", "+20% laser reflect chance", UpgradeRarity::RARE },
-    { 14, "Erratic Turret", "Random laser every 4s", UpgradeRarity::RARE },
+    { 13, "Mirror Plating", "+10% laser reflect chance", UpgradeRarity::RARE },
+    // { 14, "Erratic Turret", "Random laser every 4s", UpgradeRarity::RARE },
     { 15, "Rapid Cycle", "-10% shot cooldown", UpgradeRarity::RARE },
-    { 16, "Field Surgeon", "+100% health pickup heal", UpgradeRarity::RARE },
+    { 16, "Field Surgeon", "Double pickup healing\nOverheal grants a 2s shield", UpgradeRarity::RARE },
     { 17, "Reinforced Ram", "+20% melee damage", UpgradeRarity::RARE },
-    { 18, "Rear Gunner", "+0.5x tailshot damage", UpgradeRarity::RARE },
     { 19, "Salvage Tuning", "+25% scrap gained", UpgradeRarity::RARE },
     { 20, "Boost Recovery", "-25% boost stall time", UpgradeRarity::RARE },
 
@@ -67,6 +66,7 @@ static struct UpgradeDef {
     { UPGRADE_BRAKE_BARRAGE, "Brake Barrage", "75% fire rate while braking", UpgradeRarity::RARE },
 
     // Epics
+    { 18, "Rear Gunner", "Tailshot kills double\nscrap and health drops", UpgradeRarity::EPIC },
     { UPGRADE_RANGE_ARRAY, "Sniper Array", "+35% laser range", UpgradeRarity::EPIC },
     { UPGRADE_BOMB_BAY, "Expanded Bomb Bay", "+2 bomb capacity and ammo", UpgradeRarity::EPIC },
     { 21, "Reflect Matrix", "+20% laser reflect chance", UpgradeRarity::EPIC },
@@ -77,13 +77,13 @@ static struct UpgradeDef {
     { 26, "Siege Lasers", "+30% laser dmg, -10% cooldown", UpgradeRarity::EPIC },
 
     // Legendaries
-    { UPGRADE_SIEGE_PAYLOAD, "Siege Payload", "+50% blast damage\n-50% blast damage taken", UpgradeRarity::LEGENDARY },
+    { UPGRADE_SIEGE_PAYLOAD, "Siege Payload", "+100% blast damage\n-50% blast damage taken", UpgradeRarity::LEGENDARY },
     { UPGRADE_RANGE_HORIZON, "Horizon Emitter", "+75% laser range, -10% laser damage", UpgradeRarity::LEGENDARY },
     { 27, "Juggernaut Protocol", "+100% collision dmg", UpgradeRarity::LEGENDARY },
     { 28, "Scrap Magnate", "+200% scrap, +100% pickup range", UpgradeRarity::LEGENDARY },
     { 29, "Fortress Hull", "+50% max hull", UpgradeRarity::LEGENDARY },
     { 30, "Mirror Fortress", "+50% reflect chance", UpgradeRarity::LEGENDARY },
-    { 31, "Storm Turret", "Random laser every 1s", UpgradeRarity::LEGENDARY }
+    { 31, "Storm Turret", "Random laser every 0.75s", UpgradeRarity::LEGENDARY }
 };
 
 static const int UPGRADE_POOL_SIZE = sizeof(upgradePool) / sizeof(upgradePool[0]);
@@ -119,6 +119,7 @@ const char* GetUpgradeRarityName(UpgradeRarity rarity) {
 }
 
 const char* GetUpgradeTitle(int upgradeId) {
+    if (upgradeId == 14) return "Erratic Turret"; // Legacy run records.
     for (int i = 0; i < UPGRADE_POOL_SIZE; i++) {
         if (upgradePool[i].id == upgradeId) {
             return upgradePool[i].title;
@@ -263,14 +264,24 @@ static UpgradeRarity RollDraftRarity() {
     return UpgradeRarity::LEGENDARY;
 }
 
+static bool IsDraftUpgradeEligible(int id) {
+    switch (id) {
+        case 0: return false; // Full Repair has a reserved slot.
+        case UPGRADE_BRAKE_BARRAGE: return !runMods.brakeBarrage;
+        case 11: return !IsBoostDisabled() && player.ship.name != FalconShip.name;
+        case 20: case 22: return !IsBoostDisabled();
+        case 18: return !runMods.rearGunner;
+        default: return true;
+    }
+}
+
 static void FillDraftCards() {
     currentDraftRarity = RollDraftRarity();
 
     int eligible[UPGRADE_POOL_SIZE];
     int eligibleCount = 0;
     for (int i = 0; i < UPGRADE_POOL_SIZE; i++) {
-        if (upgradePool[i].id == 0) continue;
-        if (upgradePool[i].id == UPGRADE_BRAKE_BARRAGE && runMods.brakeBarrage) continue;
+        if (!IsDraftUpgradeEligible(upgradePool[i].id)) continue;
         if (upgradePool[i].rarity != currentDraftRarity) continue;
         eligible[eligibleCount++] = i;
     }

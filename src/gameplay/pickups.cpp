@@ -106,7 +106,9 @@ void UpdatePickups(float deltaTime) {
             float healAmount = GetEffectiveHealthPickupAmount(pickup->healthValue);
             const float before = player.life;
             player.life = fminf(before + healAmount, player.maxHealth);
-            SpawnHealingText(pickup->position, player.life - before);
+            const float healed = player.life - before;
+            if (healed > 0.0f) SpawnHealingText(pickup->position, healed);
+            GrantOverhealShield(healAmount - healed);
             PlaySfx(SfxId::HEALTH_PICKUP);
             pickup->active = false;
         }

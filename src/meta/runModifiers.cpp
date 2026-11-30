@@ -23,6 +23,26 @@ void InitRunModifiers() {
     runMods = {};
 }
 
+float GrantOverhealShield(float excess) {
+    if (!runMods.fieldSurgeon || excess <= 0.0f) return 0.0f;
+    const float before = runMods.pickupShield;
+    runMods.pickupShield = fminf(10.0f, before + excess * 0.5f);
+    runMods.pickupShieldTime = 2.0f;
+    return runMods.pickupShield - before;
+}
+
+void UpdateOverhealShield(float deltaTime) {
+    if (runMods.pickupShieldTime <= 0.0f) return;
+    runMods.pickupShieldTime -= deltaTime;
+    if (runMods.pickupShieldTime <= 0.0f) runMods.pickupShield = 0.0f;
+}
+
+float AbsorbShieldDamage(float damage) {
+    const float absorbed = fminf(damage, runMods.pickupShield);
+    runMods.pickupShield -= absorbed;
+    return damage - absorbed;
+}
+
 void RecalculatePlayerMaxHealth(bool healIncrease) {
     float oldMax = player.maxHealth;
     player.maxHealth = GetEffectiveMaxHealth();
@@ -207,7 +227,7 @@ void ApplyRunUpgrade(int upgradeId, UpgradeRarity rarity) {
             runMods.tailshotMult += 0.5f;
             break;
         case 11: // Extended Boost Tanks
-            ApplyMaxBoostBonus(20.0f);
+            ApplyMaxBoostBonus((player.ship.maxBoost - runMods.maxBoostBonus) * 0.10f);
             break;
         case 12: // Medkit Tuning
             runMods.healthPickupMult += 0.50f;
@@ -215,7 +235,7 @@ void ApplyRunUpgrade(int upgradeId, UpgradeRarity rarity) {
 
         // --- Rares ---
         case 13: // Mirror Plating
-            runMods.reflectChance += 0.20f;
+            runMods.reflectChance += 0.10f;
             break;
         case 14: // Erratic Turret
             SetPassiveLaserInterval(4.0f);
@@ -225,12 +245,13 @@ void ApplyRunUpgrade(int upgradeId, UpgradeRarity rarity) {
             break;
         case 16: // Field Surgeon
             runMods.healthPickupMult += 1.00f;
+            runMods.fieldSurgeon = true;
             break;
         case 17: // Reinforced Ram
             runMods.meleeDamageMult += 0.20f;
             break;
         case 18: // Rear Gunner
-            runMods.tailshotMult += 0.5f;
+            runMods.rearGunner = true;
             break;
         case 19: // Salvage Tuning
             runMods.scrapMult += 0.25f;
@@ -254,10 +275,12 @@ void ApplyRunUpgrade(int upgradeId, UpgradeRarity rarity) {
             break;
 
         case UPGRADE_BLAST_LINING:
-            runMods.blastTakenMult *= 0.80f;
+            runMods.blastTakenMult *= 0.90f;
+            runMods.blastDamageMult += 0.10f;
             break;
         case UPGRADE_BLAST_SHIELDING:
-            runMods.blastTakenMult *= 0.65f;
+            runMods.blastTakenMult *= 0.80f;
+            runMods.blastDamageMult += 0.20f;
             break;
         case UPGRADE_COMPOSITE_PLATING:
             runMods.allDamageTakenMult *= 0.96f;
@@ -266,7 +289,7 @@ void ApplyRunUpgrade(int upgradeId, UpgradeRarity rarity) {
             runMods.allDamageTakenMult *= 0.93f;
             break;
         case UPGRADE_SIEGE_PAYLOAD:
-            runMods.blastDamageMult *= 1.50f;
+            runMods.blastDamageMult += 1.00f;
             runMods.blastTakenMult *= 0.50f;
             runMods.speedPenaltyMult *= 0.85f;
             break;
@@ -325,7 +348,7 @@ void ApplyRunUpgrade(int upgradeId, UpgradeRarity rarity) {
             runMods.meleeDamageTakenMult += 0.30f;
             break;
         case 31: // Storm Turret
-            SetPassiveLaserInterval(1.0f);
+            SetPassiveLaserInterval(0.75f);
             break;
 
         default:

@@ -183,7 +183,7 @@ void Player::Draw(float gameWidth, float gameHeight) {
         DrawTexturePro(art, sourceRec, ghostDestRec, origin, direction, shipTint);
     }
     if (bellowY) {
-        life -= GetEffectiveAllDamageTaken(0.1f); // Damage below the Y threshold
+        life -= AbsorbShieldDamage(GetEffectiveAllDamageTaken(0.1f)); // Damage below the Y threshold
 
         // Clamp arrow X so it stays inside screen bounds
         float arrowX = position.x;

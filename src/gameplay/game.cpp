@@ -87,6 +87,7 @@ void Game::Update()
 
     // GAME UPDATES
     TimerLogic(deltaTime);
+    UpdateOverhealShield(deltaTime);
 
     if (asteroidsOn){
         AsteroidUpdateLoop();

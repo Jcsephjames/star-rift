@@ -61,7 +61,7 @@ void Detonate(Vector2 position) {
         selfDamage * BlastCoverage(position, player.position, player.radius));
     const float outgoingDamage = GetEffectiveOutgoingBlastDamage(targetDamage);
     if (playerDamage > 0.0f) {
-        player.life = std::max(0.0f, player.life - playerDamage);
+        player.life = std::max(0.0f, player.life - AbsorbShieldDamage(playerDamage));
         TriggerPlayerHitShake(playerDamage);
     }
     // Snapshot the targets so fragments created by a blast aren't hit by that same blast.

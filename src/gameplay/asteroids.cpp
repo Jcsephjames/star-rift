@@ -475,7 +475,7 @@ void CheckAsteroidPlayerCollisions(float deltaTime) {
                     player.direction, player.position, asteroid.position);
                 float damage = baseDamage * damageMult;
                 if (damage > 0.0f) {
-                    player.life -= GetEffectiveMeleeDamageTaken(damage);
+                    player.life -= AbsorbShieldDamage(GetEffectiveMeleeDamageTaken(damage));
                     player.damageCooldown = 1.0f;
                     TriggerPlayerHitShake(damage);
 

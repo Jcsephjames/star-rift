@@ -31,6 +31,10 @@ struct RunModifiers {
     float tailshotMult = 3.0f;
     float scrapMult = 1.0f;
     float healthPickupMult = 1.0f;
+    bool fieldSurgeon = false;
+    bool rearGunner = false;
+    float pickupShield = 0.0f;
+    float pickupShieldTime = 0.0f;
     float pickupRadiusMult = 1.0f;
     float maxHealthMult = 1.0f;
     float maxHealthFlat = 0.0f;
@@ -48,6 +52,9 @@ struct RunModifiers {
 extern RunModifiers runMods;
 
 void InitRunModifiers();
+float GrantOverhealShield(float excess);
+void UpdateOverhealShield(float deltaTime);
+float AbsorbShieldDamage(float damage);
 void ApplyRunUpgrade(int upgradeId, UpgradeRarity rarity);
 void RecalculatePlayerMaxHealth(bool healIncrease = true);
 float GetEffectiveMaxHealth();
