@@ -6,8 +6,15 @@
 #include "globals.hpp"
 #include "arcadeInput.hpp"
 #include "arcadeText.hpp"
+#include <cstdio>
 
-inline void DrawStatCard(Rectangle rect, const char* label, int value, Color cardColor) {
+inline void FormatRunClock(float time, char* output, size_t size) {
+    const int seconds = time > 0.0f ? int(time) : 0;
+    if (seconds < 60) std::snprintf(output, size, "%ds", seconds);
+    else std::snprintf(output, size, "%d:%02d", seconds / 60, seconds % 60);
+}
+
+inline void DrawStatCard(Rectangle rect, const char* label, const char* valueText, Color cardColor) {
     DrawRectangleRounded(rect, 0.25f, 6, cardColor);
     DrawRectangleRoundedLines(rect, 0.25f, 6, WHITE);
 
@@ -20,12 +27,15 @@ inline void DrawStatCard(Rectangle rect, const char* label, int value, Color car
         labelWidth = MeasureText(label, labelFontSize);
     }
 
-    const char* valueText = TextFormat("%d", value);
     int valueWidth = MeasureText(valueText, valueFontSize);
 
     DrawText(label, rect.x + rect.width / 2 - labelWidth / 2, rect.y + 5, labelFontSize, WHITE);
     DrawText(valueText, rect.x + rect.width / 2 - valueWidth / 2,
              rect.y + rect.height - valueFontSize - 5, valueFontSize, YELLOW);
+}
+
+inline void DrawStatCard(Rectangle rect, const char* label, int value, Color cardColor) {
+    DrawStatCard(rect, label, TextFormat("%d", value), cardColor);
 }
 
 inline void DrawCenteredText(const char* text, int y, int fontSize, Color color) {

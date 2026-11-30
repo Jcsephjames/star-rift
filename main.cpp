@@ -219,10 +219,10 @@ int main(int argc, char* argv[]) {
                 break;
         }
 
-        const bool boostAudible = (currentScreen == GAME || currentScreen == ASTEROIDS)
-            && !game.pauseMenuOpen && !game.cardDraftOpen && !game.gameOver && player.isBoosting;
-        UpdateBoostAudio(boostAudible, player.ship.maxBoost > 0.0f
-            ? player.ship.boostTimer / player.ship.maxBoost : 0.0f, GetFrameTime());
+        const bool inFlight = (currentScreen == GAME || currentScreen == ASTEROIDS)
+            && !game.pauseMenuOpen && !game.cardDraftOpen && !game.gameOver;
+        UpdateBoostAudio(inFlight, player.isBoosting, player.ship.boostStaller,
+            player.ship.maxBoost > 0.0f ? player.ship.boostTimer / player.ship.maxBoost : 0.0f);
         EndTextureMode();
         DrawTexturePro(canvas.texture,
             {0.0f, 0.0f, float(screenWidth), -float(screenHeight)},

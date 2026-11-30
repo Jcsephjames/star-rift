@@ -19,9 +19,7 @@ enum class SfxId {
     GAME_OVER,
     MENU_NAVIGATE,
     MENU_CONFIRM,
-    BOOST_FULL,
-    BOOST_MID,
-    BOOST_LOW,
+    BOOST_STALL,
     COUNT
 };
 
@@ -36,7 +34,7 @@ void CloseAudio();
 void UpdateAudio();
 
 void PlaySfx(SfxId id);
-void UpdateBoostAudio(bool boosting, float reserve, float deltaTime);
+void UpdateBoostAudio(bool inFlight, bool boosting, bool stalled, float reserve);
 void PlayMusic(MusicId id);
 void StopMusic();
 

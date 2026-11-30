@@ -119,10 +119,12 @@ void Ship::boostLogic(bool isBraking, float deltaTime)
             printf("Boost staller active, waiting for boost to reset.\n");
             debugMessage = true;
         }
-        boostResetTimer += deltaTime;
-        if (boostResetTimer >= GetEffectiveBoostStallDuration()) {
+        const float stallDuration = GetEffectiveBoostStallDuration();
+        boostResetTimer = fminf(boostResetTimer + deltaTime, stallDuration);
+        if (boostResetTimer >= stallDuration && !BoostHeld() && !isBraking) {
             boostStaller = false;
             boostResetTimer = 0.0f;
+            boostTimer = 1.0f;
             debugMessage = false;
         }
     }

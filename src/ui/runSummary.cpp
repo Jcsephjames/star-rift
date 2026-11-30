@@ -310,12 +310,14 @@ void DrawRunSummary() {
     DrawLine(panelX + 20, (float)y, panelX + panelWidth - 20, (float)y, (Color){ 70, 70, 90, 255 });
     y += 14;
 
+    char clock[24];
+    FormatRunClock(currentRun.time, clock, sizeof(clock));
     const int cardHeight = 58;
     const int cardGap = 12;
     if (isRift) {
         const int cardWidth = (panelWidth - 48 - 3 * cardGap) / 4;
         int cardX = (int)panelX + 24;
-        DrawStatCard({ (float)cardX, (float)y, (float)cardWidth, (float)cardHeight }, "TIME", (int)currentRun.time, (Color){ 35, 40, 55, 255 });
+        DrawStatCard({ (float)cardX, (float)y, (float)cardWidth, (float)cardHeight }, "TIME", clock, (Color){ 35, 40, 55, 255 });
         cardX += cardWidth + cardGap;
         DrawStatCard({ (float)cardX, (float)y, (float)cardWidth, (float)cardHeight }, "WAVE", wave, (Color){ 40, 35, 55, 255 });
         cardX += cardWidth + cardGap;
@@ -329,7 +331,7 @@ void DrawRunSummary() {
         cardX += cardWidth + cardGap;
         DrawStatCard({ (float)cardX, (float)y, (float)cardWidth, (float)cardHeight }, "SCRAP", currentRun.scrap, (Color){ 35, 50, 40, 255 });
         cardX += cardWidth + cardGap;
-        DrawStatCard({ (float)cardX, (float)y, (float)cardWidth, (float)cardHeight }, "TIME", (int)currentRun.time, (Color){ 35, 40, 55, 255 });
+        DrawStatCard({ (float)cardX, (float)y, (float)cardWidth, (float)cardHeight }, "TIME", clock, (Color){ 35, 40, 55, 255 });
     }
 
     y += cardHeight + 18;

@@ -1,4 +1,5 @@
 #include "arcadeText.hpp"
+#include "uiHelpers.hpp"
 #include "raylib.h"
 #include "overlay.hpp"
 #include "globals.hpp"
@@ -252,8 +253,11 @@ TimeDisplay::TimeDisplay(Vector2 pos, OverlaySize overlaySize)
 }
 void TimeDisplay::Draw(float time) const{
     Color backboxColor = { 35, 35, 35, 150 }; // Semi-transparent black background
-    DrawRectangle(position.x, position.y, width, height, backboxColor);
-    DrawArcadeText(TextFormat("Time: %.1f", currentRun.time), position.x + 10, position.y + 5, 20, WHITE);
+    char clock[24];
+    FormatRunClock(time, clock, sizeof(clock));
+    const char* text = TextFormat("Time: %s", clock);
+    DrawRectangle(position.x, position.y, fmaxf(width, ArcadeWidth(text, 20) + 20.0f), height, backboxColor);
+    DrawArcadeText(text, position.x + 10, position.y + 5, 20, WHITE);
 }
 
 WaveDisplay::WaveDisplay(Vector2 pos, OverlaySize overlaySize)

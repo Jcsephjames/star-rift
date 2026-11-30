@@ -1,9 +1,30 @@
 #include "audio.hpp"
 #include "globals.hpp"
 #include <cmath>
+#include <atomic>
 #include <cstring>
 
 static const int SAMPLE_RATE = 44100;
+static AudioStream boostStream{};
+static std::atomic<float> boostTargetHz{0.0f};
+static bool boostWasStalled = false;
+
+static void FillBoostAudio(void* output, unsigned int frames) {
+    // Only the audio thread touches the oscillator. A zero target fades it out.
+    static float phase = 0.0f, frequency = 130.0f, gain = 0.0f;
+    auto* samples = static_cast<short*>(output);
+    const float target = boostTargetHz.load(std::memory_order_relaxed);
+    for (unsigned int i = 0; i < frames; ++i) {
+        if (target > 0.0f) frequency += (target - frequency) * 0.0015f;
+        gain += ((target > 0.0f ? 1.0f : 0.0f) - gain) * 0.006f;
+        if (gain < 0.001f) { samples[i] = 0; continue; }
+        phase += 2.0f * PI * frequency / SAMPLE_RATE;
+        if (phase >= 2.0f * PI) phase -= 2.0f * PI;
+        const float signal = 0.48f * sinf(phase) + 0.26f * sinf(2.0f * phase)
+            + 0.13f * sinf(3.0f * phase) + 0.08f * sinf(5.0f * phase);
+        samples[i] = short(32767.0f * gain * signal);
+    }
+}
 
 static Sound sfx[(int)SfxId::COUNT] = {};
 static bool sfxLoaded[(int)SfxId::COUNT] = {};
@@ -34,9 +55,7 @@ static const char* SFX_PATHS[(int)SfxId::COUNT] = {
     "assets/audio/game_over.wav",
     "assets/audio/menu_navigate.wav",
     "assets/audio/menu_confirm.wav",
-    "assets/audio/boost_full.wav",
-    "assets/audio/boost_mid.wav",
-    "assets/audio/boost_low.wav",
+    "assets/audio/boost_stall.wav",
 };
 
 static const char* MUSIC_PATHS[(int)MusicId::COUNT] = {
@@ -232,16 +251,17 @@ static Wave GenGameAmbientWave() {
         });
 }
 
-static Wave GenBoostWave(float duration) {
+static Wave GenBoostStall() {
+    constexpr float duration = 0.42f;
     return MakeProceduralWave(int(SAMPLE_RATE * duration), duration, [](float t, float length) {
-        const float phase = 2.0f * PI * (145.0f * t + 210.0f * t * t);
-        const float envelope = fminf(1.0f, t / 0.015f) * fminf(1.0f, (length - t) / 0.045f);
-        return envelope * (0.53f * sinf(phase) + 0.27f * sinf(phase * 1.96f) + 0.15f * sinf(phase * 4.12f));
+        const float progress = t / length;
+        const float envelope = fminf(1.0f, t / 0.012f) * (1.0f - progress) * (1.0f - progress);
+        const float phase = 2.0f * PI * (115.0f * t - 90.0f * t * t);
+        const float hiss = 0.23f * sinf(t * 7813.0f + 3.0f * sinf(t * 4387.0f))
+                         + 0.18f * sinf(t * 11431.0f + 4.0f * sinf(t * 5971.0f));
+        return envelope * (0.56f * sinf(phase) + hiss);
     });
 }
-static Wave GenBoostFull() { return GenBoostWave(0.38f); }
-static Wave GenBoostMid() { return GenBoostWave(0.24f); }
-static Wave GenBoostLow() { return GenBoostWave(0.11f); }
 
 static Wave (*PROCEDURAL_GENERATORS[(int)SfxId::COUNT])() = {
     GenLaserFireWave,
@@ -260,7 +280,7 @@ static Wave (*PROCEDURAL_GENERATORS[(int)SfxId::COUNT])() = {
     GenGameOverWave,
     GenMenuNavigateWave,
     GenMenuConfirmWave,
-    GenBoostFull, GenBoostMid, GenBoostLow,
+    GenBoostStall,
 };
 
 static void LoadSfx(SfxId id) {
@@ -304,6 +324,13 @@ float GetEffectiveMusicVolume() {
 
 void InitAudio() {
     InitAudioDevice();
+    if (IsAudioDeviceReady()) {
+        boostStream = LoadAudioStream(SAMPLE_RATE, 16, 1);
+        if (IsAudioStreamValid(boostStream)) {
+            SetAudioStreamCallback(boostStream, FillBoostAudio);
+            PlayAudioStream(boostStream);
+        }
+    }
 
     for (int i = 0; i < (int)SfxId::COUNT; i++) {
         LoadSfx((SfxId)i);
@@ -322,6 +349,10 @@ void InitAudio() {
 
 void CloseAudio() {
     StopMusic();
+    if (IsAudioStreamValid(boostStream)) UnloadAudioStream(boostStream);
+    boostStream = {};
+    boostTargetHz.store(0.0f, std::memory_order_relaxed);
+    boostWasStalled = false;
 
     for (int i = 0; i < (int)SfxId::COUNT; i++) {
         if (sfxLoaded[i]) {
@@ -411,18 +442,19 @@ void PlaySfx(SfxId id) {
     PlaySfxInternal(id, pitch, cooldown);
 }
 
-void UpdateBoostAudio(bool boosting, float reserve, float deltaTime) {
-    static float cooldown = 0.0f;
-    if (!boosting || audioMuted || GetEffectiveSfxVolume() <= 0.0f) {
-        cooldown = 0.0f;
-        return;
-    }
-    cooldown -= deltaTime;
-    if (cooldown > 0.0f) return;
-    const SfxId cue = reserve > 0.55f ? SfxId::BOOST_FULL
-        : reserve > 0.25f ? SfxId::BOOST_MID : SfxId::BOOST_LOW;
-    PlaySfxInternal(cue, 1.0f, 0.0f);
-    cooldown = 0.47f;
+void UpdateBoostAudio(bool inFlight, bool boosting, bool stalled, float reserve) {
+    const bool justStalled = inFlight && stalled && !boostWasStalled;
+    if (inFlight) boostWasStalled = stalled;
+    const float volume = GetEffectiveSfxVolume();
+    if (!IsAudioStreamValid(boostStream)) return;
+    if (justStalled) PlaySfxInternal(SfxId::BOOST_STALL, 1.0f, 0.0f);
+
+    reserve = fminf(1.0f, fmaxf(0.0f, reserve));
+    const float depletion = 1.0f - reserve;
+    const bool audible = inFlight && boosting && !stalled && volume > 0.0f;
+    SetAudioStreamVolume(boostStream, volume * 0.62f);
+    boostTargetHz.store(audible ? 130.0f + 230.0f * depletion * depletion : 0.0f,
+        std::memory_order_relaxed);
 }
 
 void PlayMusic(MusicId id) {
