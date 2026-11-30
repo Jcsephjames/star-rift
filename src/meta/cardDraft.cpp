@@ -422,11 +422,6 @@ void UpdateCardDraft() {
     }
 }
 
-static void DrawDraftLine(const char* text, float x, float y, float width, int size, Color color) {
-    while (size > 12 && ArcadeWidth(text, size) > width - 24) --size;
-    DrawArcadeText(text, int(x + (width - ArcadeWidth(text, size)) / 2), int(y), size, color);
-}
-
 static void DrawDraftCard(const DraftCard& card, float x, float y, float w, float h, bool selected) {
     Color accent = GetUpgradeRarityColor(card.rarity);
     Color bg = selected ? (Color){ 45, 55, 85, 245 } : (Color){ 28, 30, 42, 235 };
@@ -441,20 +436,6 @@ static void DrawDraftCard(const DraftCard& card, float x, float y, float w, floa
             DrawRectangleRoundedLines(outline, 0.10f, 8, accent);
         }
         DrawTexturePro(art, {0, 0, float(art.width), float(art.height)}, rect, {0, 0}, 0, WHITE);
-        DrawDraftLine(GetUpgradeRarityName(card.rarity), x, y + h * 0.064f, w, 18, accent);
-        DrawDraftLine(card.title, x, y + h * 0.682f, w, 23, WHITE);
-        const char* start = card.description;
-        float lineY = y + h * 0.79f;
-        while (*start) {
-            const char* end = start;
-            while (*end && *end != '\n') ++end;
-            char line[128];
-            snprintf(line, sizeof(line), "%.*s", int(end - start), start);
-            DrawDraftLine(line, x, lineY, w, 18, RAYWHITE);
-            if (!*end) break;
-            start = end + 1;
-            lineY += 21;
-        }
         return;
     }
 

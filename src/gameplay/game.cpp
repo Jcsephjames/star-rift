@@ -165,12 +165,9 @@ void Game::Draw() {
     DrawGameOverlay(player, player.life/ player.maxHealth, player.ship.boostTimer / player.ship.maxBoost, player.ship.boostStaller,
                     currentRun.score, currentRun.scrap, currentRun.time);
 
-    if (cardDraftOpen) {
-        DrawCardDraft();
-    } else if (pauseMenuOpen) {
-        DrawPauseMenu();
-    } else if (enemiesOn && !asteroidsMode && !gameOver) {
-        DrawActiveBuildSummary(10, 172);
+    if (!cardDraftOpen) {
+        if (pauseMenuOpen) DrawPauseMenu();
+        else if (enemiesOn && !asteroidsMode && !gameOver) DrawActiveBuildSummary(10, 172);
     }
 
     if (gameOver) {

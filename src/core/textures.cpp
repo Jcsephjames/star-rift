@@ -46,12 +46,48 @@ static struct DraftTexturePair {
     {10, "texture/cards/retro-tailshot-gyro.png", "texture/cards/classic-tailshot-gyro.png"},
     {11, "texture/cards/retro-extended-tanks.png", "texture/cards/classic-extended-tanks.png"},
     {12, "texture/cards/retro-medkit-tuning.png", "texture/cards/classic-medkit-tuning.png"},
+    {UPGRADE_BLAST_SHIELDING, "texture/cards/retro-blast-shielding.png", "texture/cards/classic-blast-shielding.png"},
+    {UPGRADE_ADAPTIVE_ARMOUR, "texture/cards/retro-adaptive-armour.png", "texture/cards/classic-adaptive-armour.png"},
+    {13, "texture/cards/retro-mirror-plating.png", "texture/cards/classic-mirror-plating.png"},
+    {15, "texture/cards/retro-rapid-cycle.png", "texture/cards/classic-rapid-cycle.png"},
+    {16, "texture/cards/retro-field-surgeon.png", "texture/cards/classic-field-surgeon.png"},
+    {17, "texture/cards/retro-reinforced-ram.png", "texture/cards/classic-reinforced-ram.png"},
+    {19, "texture/cards/retro-salvage-tuning.png", "texture/cards/classic-salvage-tuning.png"},
+    {20, "texture/cards/retro-boost-recovery.png", "texture/cards/classic-boost-recovery.png"},
+    {UPGRADE_RANGE_LENS, "texture/cards/retro-longshot-lens.png", "texture/cards/classic-longshot-lens.png"},
+    {UPGRADE_BOMB_RACK, "texture/cards/retro-spare-bomb-rack.png", "texture/cards/classic-spare-bomb-rack.png"},
+    {UPGRADE_BRAKE_BARRAGE, "texture/cards/retro-brake-barrage.png", "texture/cards/classic-brake-barrage.png"},
+    {18, "texture/cards/retro-rear-gunner.png", "texture/cards/classic-rear-gunner.png"},
+    {UPGRADE_RANGE_ARRAY, "texture/cards/retro-sniper-array.png", "texture/cards/classic-sniper-array.png"},
+    {UPGRADE_BOMB_BAY, "texture/cards/retro-expanded-bomb-bay.png", "texture/cards/classic-expanded-bomb-bay.png"},
+    {21, "texture/cards/retro-reflect-matrix.png", "texture/cards/classic-reflect-matrix.png"},
+    {22, "texture/cards/retro-overdrive-package.png", "texture/cards/classic-overdrive-package.png"},
+    {23, "texture/cards/retro-scrap-hoarder.png", "texture/cards/classic-scrap-hoarder.png"},
+    {24, "texture/cards/retro-bulkhead-upgrade.png", "texture/cards/classic-bulkhead-upgrade.png"},
+    {25, "texture/cards/retro-ramming-speed.png", "texture/cards/classic-ramming-speed.png"},
+    {26, "texture/cards/retro-siege-lasers.png", "texture/cards/classic-siege-lasers.png"},
+    {UPGRADE_SIEGE_PAYLOAD, "texture/cards/retro-siege-payload.png", "texture/cards/classic-siege-payload.png"},
+    {UPGRADE_RANGE_HORIZON, "texture/cards/retro-horizon-emitter.png", "texture/cards/classic-horizon-emitter.png"},
+    {27, "texture/cards/retro-juggernaut-protocol.png", "texture/cards/classic-juggernaut-protocol.png"},
+    {28, "texture/cards/retro-scrap-magnate.png", "texture/cards/classic-scrap-magnate.png"},
+    {29, "texture/cards/retro-fortress-hull.png", "texture/cards/classic-fortress-hull.png"},
+    {30, "texture/cards/retro-mirror-fortress.png", "texture/cards/classic-mirror-fortress.png"},
+    {31, "texture/cards/retro-storm-turret.png", "texture/cards/classic-storm-turret.png"},
 };
 
 Texture2D StyledDraftCardTexture(int upgradeId) {
-    for (const auto& entry : draftTextures) {
+    for (auto& entry : draftTextures) {
         if (entry.upgradeId == upgradeId) {
-            return shipStyle == ShipStyle::Retro ? entry.retro : entry.classic;
+            const bool retro = shipStyle == ShipStyle::Retro;
+            auto& texture = retro ? entry.retro : entry.classic;
+            if (!texture.id) {
+                const char* path = retro ? entry.retroPath : entry.classicPath;
+                if (FileExists(path)) {
+                    texture = LoadTexture(path);
+                    if (texture.id) SetTextureFilter(texture, TEXTURE_FILTER_BILINEAR);
+                }
+            }
+            return texture;
         }
     }
     return {};
@@ -94,13 +130,6 @@ Texture2D StyledShipTexture(Texture2D base) {
 }
 
 void LoadAllTextures() {
-    for (auto& entry : draftTextures) {
-        entry.retro = LoadTexture(entry.retroPath);
-        entry.classic = LoadTexture(entry.classicPath);
-        if (entry.retro.id) SetTextureFilter(entry.retro, TEXTURE_FILTER_POINT);
-        if (entry.classic.id) SetTextureFilter(entry.classic, TEXTURE_FILTER_BILINEAR);
-    }
-
     falcon = LoadTexture("texture/falcon.png");
     xWing = LoadTexture("texture/xWing.png");
     yWing = LoadTexture("texture/YWing.png");

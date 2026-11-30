@@ -234,6 +234,14 @@ int main(int argc, char* argv[]) {
             {0.0f, 0.0f, float(screenWidth), -float(screenHeight)},
             {float(left), float(top), screenWidth * scale, screenHeight * scale},
             {0.0f, 0.0f}, 0.0f, WHITE);
+        if ((currentScreen == GAME || currentScreen == ASTEROIDS) && game.cardDraftOpen) {
+            // Draw after the point-filtered gameplay canvas so card text isn't enlarged twice.
+            BeginScissorMode(left, top, int(screenWidth * scale), int(screenHeight * scale));
+            BeginMode2D({{float(left), float(top)}, {0.0f, 0.0f}, 0.0f, scale});
+            DrawCardDraft();
+            EndMode2D();
+            EndScissorMode();
+        }
         EndDrawing();
     }
     SaveGameData();
