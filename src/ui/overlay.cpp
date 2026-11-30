@@ -428,14 +428,26 @@ void InitGameOverlay() {
     previousHull = 1.0f;
 }
 
-static void DrawSlidingMeter(int x, int y, int width, const char* label, float ratio, Color accent) {
+static void DrawSlidingMeter(Rectangle track, float ratio, Color accent, bool vertical) {
     ratio = fminf(1.0f, fmaxf(0.0f, ratio));
-    DrawRectangleRounded({float(x), float(y), float(width), 48}, 0.18f, 5, {19, 25, 40, 238});
-    DrawArcadeText(label, x + 12, y + 6, 16, accent);
-    const char* pct = TextFormat("%d%%", int(roundf(ratio * 100)));
-    DrawArcadeText(pct, x + width - 12 - ArcadeWidth(pct, 16), y + 6, 16, RAYWHITE);
-    DrawRectangle(x + 12, y + 31, width - 24, 8, {53, 60, 80, 255});
-    DrawRectangle(x + 12, y + 31, int((width - 24) * ratio), 8, accent);
+    DrawRectangleRounded(track, 0.45f, 8, {25, 34, 52, 242});
+    DrawRectangleRoundedLines(track, 0.45f, 8, {92, 111, 142, 245});
+    Rectangle fill = {track.x + 4, track.y + 4, track.width - 8, track.height - 8};
+    if (vertical) {
+        fill.y += fill.height * (1.0f - ratio);
+        fill.height *= ratio;
+    } else {
+        fill.width *= ratio;
+    }
+    if (fill.width >= 1 && fill.height >= 1) DrawRectangleRounded(fill, 0.42f, 8, accent);
+    if (!vertical) {
+        constexpr int size = 20;
+        const char* percent = TextFormat("%d%%", int(roundf(ratio * 100)));
+        const int x = int(track.x + (track.width - ArcadeWidth(percent, size)) / 2);
+        const int y = int(track.y + (track.height - size) / 2);
+        DrawArcadeText(percent, x + 1, y + 1, size, {20, 19, 32, 220});
+        DrawArcadeText(percent, x, y, size, WHITE);
+    }
 }
 
 void DrawGameOverlay(const Player& player, float life, float boost, bool isStalled, int score, int scrap, float time)
@@ -449,20 +461,17 @@ void DrawGameOverlay(const Player& player, float life, float boost, bool isStall
         previousHull = life;
     }
     if (boostMotion.shown > 0.0f) {
-        constexpr int width = 220;
+        constexpr int width = 38, height = 248;
         const float t = boostMotion.shown;
-        const int x = gameWidth - int((width + margin) * t * t * (3.0f - 2.0f * t));
-        const char* label = IsBoostDisabled() ? "BOOST DISABLED" : isStalled ? "BOOST STALLED"
-            : player.isBoosting ? "BOOSTING" : boost < 0.999f ? "RECHARGING" : "BOOST";
-        DrawSlidingMeter(x, (gameHeight - 48) / 2, width, label, boost,
-            isStalled || boost < 0.25f ? Color{255, 167, 75, 255} : Color{100, 231, 255, 255});
+        const float x = gameWidth - (width + margin) * t * t * (3.0f - 2.0f * t);
+        DrawSlidingMeter({x, (gameHeight - height) / 2.0f, width, height}, boost,
+            isStalled || boost < 0.25f ? Color{255, 167, 75, 255} : Color{100, 231, 255, 255}, true);
     }
     if (hullMotion.shown > 0.0f) {
-        constexpr int width = 256;
+        constexpr int width = 300, height = 46;
         const float t = hullMotion.shown;
-        const int y = gameHeight - int((48 + margin) * t * t * (3.0f - 2.0f * t));
-        DrawSlidingMeter((gameWidth - width) / 2, y, width, life <= 0.35f ? "HULL CRITICAL" : "HULL", life,
-            {255, 108, 126, 255});
+        const float y = gameHeight - (height + margin) * t * t * (3.0f - 2.0f * t);
+        DrawSlidingMeter({(gameWidth - width) / 2.0f, y, width, height}, life, {229, 74, 105, 255}, false);
     }
 
     if (asteroidsMode) {
