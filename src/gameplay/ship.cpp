@@ -76,12 +76,12 @@ float Ship::ComputeMeleeDamage(float approachSpeed, float tierMultiplier) const 
 }
 
 void Ship::TryAutoFire(float& timeSinceLastShot, float effectiveCooldown, Vector2 position, float direction,
-                       float shotSpeed, int damage) const {
+                       float shotSpeed, int damage, float effectiveRange) const {
     if (!hasLasers) return;
     if (timeSinceLastShot < effectiveCooldown) return;
 
     timeSinceLastShot = 0.0f;
-    FireSingleLaser(position, direction, shotSpeed, laserSize, laserOffsets, damage, laserRange);
+    FireSingleLaser(position, direction, shotSpeed, laserSize, laserOffsets, damage, effectiveRange);
 }
 
 void Ship::ApplyControlMechanics(float& direction) const {

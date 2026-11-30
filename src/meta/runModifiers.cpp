@@ -43,6 +43,10 @@ float GetEffectiveLaserDamageMult() {
     return fmaxf(kLaserDamageFloor, runMods.laserDamageMult * runMods.laserDamagePenaltyMult);
 }
 
+float GetEffectiveLaserRange() {
+    return player.ship.laserRange * runMods.laserRangeMult;
+}
+
 int GetEffectiveDamage() {
     int damage = (int)(player.damage * GetEffectiveLaserDamageMult() + 0.5f);
     if (IsMetaOwned(META_OVERCHARGED_CELLS)) {
@@ -124,7 +128,7 @@ void UpdatePassiveLaser(float deltaTime) {
         player.ship.laserSize,
         player.ship.laserOffsets,
         passiveDamage,
-        player.ship.laserRange,
+        GetEffectiveLaserRange(),
         false
     );
 }
@@ -220,6 +224,19 @@ void ApplyRunUpgrade(int upgradeId, UpgradeRarity rarity) {
             break;
         case 20: // Boost Recovery
             runMods.boostStallReduction += 0.625f;
+            break;
+
+        case UPGRADE_RANGE_OPTICS:
+            runMods.laserRangeMult += 0.10f;
+            break;
+        case UPGRADE_RANGE_LENS:
+            runMods.laserRangeMult += 0.20f;
+            break;
+        case UPGRADE_RANGE_ARRAY:
+            runMods.laserRangeMult += 0.35f;
+            break;
+        case UPGRADE_RANGE_HORIZON:
+            runMods.laserRangeMult += 0.50f;
             break;
 
         case UPGRADE_BRAKE_BARRAGE:

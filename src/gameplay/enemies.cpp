@@ -1131,7 +1131,7 @@ static void CheckEnemyLaserPlayerCollisions(float deltaTime) {
                     player.ship.laserSize,
                     player.ship.laserOffsets,
                     GetEffectiveDamage(),
-                    player.ship.laserRange,
+                    GetEffectiveLaserRange(),
                     false
                 );
                 SpawnFloatingText(player.position, "Reflect!", (Color){ 120, 200, 255, 255 });

@@ -62,7 +62,7 @@ public:
     float ComputeMeleeDamage(float approachSpeed, float tierMultiplier = 1.0f) const;
     void ApplyControlMechanics(float& direction) const;
     void TryAutoFire(float& timeSinceLastShot, float effectiveCooldown, Vector2 position, float direction,
-                     float shotSpeed, int damage) const;
+                     float shotSpeed, int damage, float effectiveRange) const;
     
     void boostLogic(bool isBraking, float deltaTime);
 };

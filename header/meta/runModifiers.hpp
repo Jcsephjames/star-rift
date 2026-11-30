@@ -13,6 +13,7 @@ struct AcquiredUpgrade {
 
 struct RunModifiers {
     float laserDamageMult = 1.0f;
+    float laserRangeMult = 1.0f;
     float laserDamagePenaltyMult = 1.0f;
     float meleeDamageMult = 1.0f;
     float collisionDamageMult = 1.0f;
@@ -47,6 +48,7 @@ void ApplyRunUpgrade(int upgradeId, UpgradeRarity rarity);
 void RecalculatePlayerMaxHealth(bool healIncrease = true);
 float GetEffectiveMaxHealth();
 int GetEffectiveDamage();
+float GetEffectiveLaserRange();
 float GetEffectiveLaserDamageMult();
 float GetEffectiveShotCooldown();
 float GetPrimaryFireRateScale(bool braking);

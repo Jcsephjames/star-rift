@@ -26,6 +26,10 @@ Color GetUpgradeRarityColor(UpgradeRarity rarity);
 const char* GetUpgradeRarityName(UpgradeRarity rarity);
 const char* GetUpgradeTitle(int upgradeId);
 inline constexpr int UPGRADE_BRAKE_BARRAGE = 32;
+inline constexpr int UPGRADE_RANGE_OPTICS = 33;
+inline constexpr int UPGRADE_RANGE_LENS = 34;
+inline constexpr int UPGRADE_RANGE_ARRAY = 35;
+inline constexpr int UPGRADE_RANGE_HORIZON = 36;
 
 void DrawUpgradeIcon(int upgradeId, Vector2 center, float size, Color color);
 

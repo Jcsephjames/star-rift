@@ -104,7 +104,7 @@ void Player::Update(float deltaTime)
         position.y += sinf(rad) * moveSpeed * speedMultiplier * deltaTime;
     }
 
-    ship.TryAutoFire(timeSinceLastShot, effectiveCooldown, position, direction, shotSpeed, GetEffectiveDamage());
+    ship.TryAutoFire(timeSinceLastShot, effectiveCooldown, position, direction, shotSpeed, GetEffectiveDamage(), GetEffectiveLaserRange());
 
     UpdateLasers(deltaTime);
     UpdatePassiveLaser(deltaTime);

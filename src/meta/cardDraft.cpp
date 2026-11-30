@@ -34,6 +34,7 @@ static struct UpgradeDef {
     { 0, "Full Repair", "Restore hull to 100%", UpgradeRarity::COMMON },
 
     // Commons
+    { UPGRADE_RANGE_OPTICS, "Range Optics", "+10% laser range", UpgradeRarity::COMMON },
     { 1, "Focused Optics", "+10% laser damage", UpgradeRarity::COMMON },
     { 2, "Kinetic Ram", "+10% melee damage", UpgradeRarity::COMMON },
     { 3, "Hull Padding", "+10% melee damage reduction", UpgradeRarity::COMMON },
@@ -57,9 +58,11 @@ static struct UpgradeDef {
     { 19, "Salvage Tuning", "+25% scrap gained", UpgradeRarity::RARE },
     { 20, "Boost Recovery", "-25% boost stall time", UpgradeRarity::RARE },
 
+    { UPGRADE_RANGE_LENS, "Longshot Lens", "+20% laser range", UpgradeRarity::RARE },
     { UPGRADE_BRAKE_BARRAGE, "Brake Barrage", "75% fire rate while braking", UpgradeRarity::RARE },
 
     // Epics
+    { UPGRADE_RANGE_ARRAY, "Sniper Array", "+35% laser range", UpgradeRarity::EPIC },
     { 21, "Reflect Matrix", "+20% laser reflect chance", UpgradeRarity::EPIC },
     { 22, "Overdrive Package", "+25% boost regen, -1s stall", UpgradeRarity::EPIC },
     { 23, "Scrap Hoarder", "+40% scrap gained", UpgradeRarity::EPIC },
@@ -68,6 +71,7 @@ static struct UpgradeDef {
     { 26, "Siege Lasers", "+30% laser dmg, -10% cooldown", UpgradeRarity::EPIC },
 
     // Legendaries
+    { UPGRADE_RANGE_HORIZON, "Horizon Emitter", "+50% laser range", UpgradeRarity::LEGENDARY },
     { 27, "Juggernaut Protocol", "+100% collision dmg", UpgradeRarity::LEGENDARY },
     { 28, "Scrap Magnate", "+200% scrap, +100% pickup range", UpgradeRarity::LEGENDARY },
     { 29, "Fortress Hull", "+50% max hull", UpgradeRarity::LEGENDARY },
@@ -124,6 +128,7 @@ void DrawUpgradeIcon(int upgradeId, Vector2 center, float size, Color color) {
             DrawCircleLinesV(center, s * 0.7f, Fade(color, 0.5f));
             break;
         }
+        case UPGRADE_RANGE_OPTICS: case UPGRADE_RANGE_LENS: case UPGRADE_RANGE_ARRAY: case UPGRADE_RANGE_HORIZON:
         case 1: case 26: { // Laser damage
             Vector2 bolt[] = {
                 { center.x + s * 0.1f, center.y - s },
