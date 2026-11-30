@@ -10,6 +10,7 @@
 #include "effects.hpp"
 #include "audio.hpp"
 #include "laserManager.hpp"
+#include "textures.hpp"
 #include <cstdio>
 #include <cmath>
 
@@ -17,6 +18,7 @@ extern Game game;
 
 static bool draftOpen = false;
 static int draftSelection = 0;
+static double draftSelectionTime = 0;
 static int nextDraftMilestone = SCRAP_PER_DRAFT;
 static UpgradeRarity currentDraftRarity = UpgradeRarity::COMMON;
 static DraftCard draftCards[CARD_DRAFT_COUNT] = { 0 };
@@ -339,20 +341,30 @@ void CheckCardDraftTrigger() {
         LogPlaytestEvent("card_offered", GetUpgradeRarityName(card.rarity), card.title, card.upgradeId);
     draftOpen = true;
     draftSelection = 0;
+    draftSelectionTime = GetTime();
     game.cardDraftOpen = true;
     PlaySfx(SfxId::CARD_DRAFT_OPEN);
 }
 
 static constexpr float DRAFT_CARD_W = 290.0f;
 static constexpr float DRAFT_CARD_H = 208.0f;
+static constexpr float DRAFT_ART_W = 250.0f;
+static constexpr float DRAFT_ART_H = DRAFT_ART_W * 672.0f / 480.0f;
 static constexpr float DRAFT_CARD_GAP = 22.0f;
 static constexpr float DRAFT_CARD_Y_OFFSET = 20.0f;
 
 static Rectangle GetDraftCardRect(int index) {
     float totalW = CARD_DRAFT_COUNT * DRAFT_CARD_W + (CARD_DRAFT_COUNT - 1) * DRAFT_CARD_GAP;
     float startX = gameWidth / 2.0f - totalW / 2.0f;
-    float cardY = gameHeight / 2.0f - DRAFT_CARD_H / 2.0f + DRAFT_CARD_Y_OFFSET;
-    return { startX + index * (DRAFT_CARD_W + DRAFT_CARD_GAP), cardY, DRAFT_CARD_W, DRAFT_CARD_H };
+    const bool hasArt = StyledDraftCardTexture(draftCards[index].upgradeId).id != 0;
+    const float w = hasArt ? DRAFT_ART_W : DRAFT_CARD_W;
+    const float h = hasArt ? DRAFT_ART_H : DRAFT_CARD_H;
+    float y = gameHeight / 2.0f - h / 2.0f + DRAFT_CARD_Y_OFFSET;
+    if (index == draftSelection) {
+        const float t = float((GetTime() - draftSelectionTime) / 0.24);
+        if (t < 1.0f) y -= 8.0f * std::sin(PI * t);
+    }
+    return { startX + index * (DRAFT_CARD_W + DRAFT_CARD_GAP) + (DRAFT_CARD_W - w) / 2.0f, y, w, h };
 }
 
 static void ConfirmDraftSelection() {
@@ -370,6 +382,7 @@ static void ConfirmDraftSelection() {
 
 void UpdateCardDraft() {
     if (!draftOpen) return;
+    const int previousSelection = draftSelection;
 
     if ((IsKeyPressed(KEY_LEFT) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT)) || IsKeyPressed(KEY_A)) {
         draftSelection--;
@@ -379,6 +392,7 @@ void UpdateCardDraft() {
         draftSelection++;
         if (draftSelection >= CARD_DRAFT_COUNT) draftSelection = 0;
     }
+    if (draftSelection != previousSelection) draftSelectionTime = GetTime();
     for (int i = 0; i < CARD_DRAFT_COUNT; i++) {
         if (IsKeyPressed(KEY_ONE + i)) {
             draftSelection = i;
@@ -406,6 +420,17 @@ static void DrawDraftCard(const DraftCard& card, float x, float y, float w, floa
     Color bg = selected ? (Color){ 45, 55, 85, 245 } : (Color){ 28, 30, 42, 235 };
     Color border = selected ? accent : (Color){ 80, 80, 100, 255 };
     Rectangle rect = { x, y, w, h };
+
+    const Texture2D art = StyledDraftCardTexture(card.upgradeId);
+    if (art.id) {
+        if (selected) {
+            const Rectangle outline = {x - 4, y - 4, w + 8, h + 8};
+            DrawRectangleRounded(outline, 0.10f, 8, Fade(accent, 0.16f));
+            DrawRectangleRoundedLines(outline, 0.10f, 8, accent);
+        }
+        DrawTexturePro(art, {0, 0, float(art.width), float(art.height)}, rect, {0, 0}, 0, WHITE);
+        return;
+    }
 
     DrawRectangleRounded(rect, 0.06f, 8, bg);
     DrawRectangleRoundedLines(rect, 0.06f, 8, border);
@@ -457,8 +482,8 @@ void DrawCardDraft() {
 
     const char* hint = ArcadePad() >= 0 ? "Stick / D-pad: Browse    |    A: Choose"
         : "Click a card   |   A / D to browse   |   Enter or 1–4 to choose";
-    Rectangle firstCard = GetDraftCardRect(0);
-    DrawArcadeText(hint, gameWidth / 2 - ArcadeWidth(hint, 16) / 2, (int)(firstCard.y + firstCard.height + 36), 16, WHITE);
+    const int hintY = int(gameHeight / 2.0f + DRAFT_CARD_Y_OFFSET + DRAFT_ART_H / 2.0f + 36);
+    DrawArcadeText(hint, gameWidth / 2 - ArcadeWidth(hint, 16) / 2, hintY, 16, WHITE);
 }
 
 struct BuildHudSelection {

@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include "textures.hpp"
+#include "cardDraft.hpp"
 
 // global textures
 Texture2D falcon;
@@ -21,6 +22,40 @@ Texture2D playerBoltTexture;
 Texture2D enemyBoltTexture;
 ShipStyle shipStyle = ShipStyle::Retro;
 static Texture2D retroBomb, classicBomb;
+
+static struct DraftTexturePair {
+    int upgradeId;
+    const char* retroPath;
+    const char* classicPath;
+    Texture2D retro;
+    Texture2D classic;
+} draftTextures[] = {
+    {0, "texture/cards/retro-full-repair.png", "texture/cards/classic-full-repair.png"},
+    {UPGRADE_BLAST_LINING, "texture/cards/retro-blast-lining.png", "texture/cards/classic-blast-lining.png"},
+    {UPGRADE_COMPOSITE_PLATING, "texture/cards/retro-composite-plating.png", "texture/cards/classic-composite-plating.png"},
+    {UPGRADE_RANGE_OPTICS, "texture/cards/retro-range-optics.png", "texture/cards/classic-range-optics.png"},
+    {1, "texture/cards/retro-focused-optics.png", "texture/cards/classic-focused-optics.png"},
+    {2, "texture/cards/retro-kinetic-ram.png", "texture/cards/classic-kinetic-ram.png"},
+    {3, "texture/cards/retro-hull-padding.png", "texture/cards/classic-hull-padding.png"},
+    {4, "texture/cards/retro-deflector-coating.png", "texture/cards/classic-deflector-coating.png"},
+    {5, "texture/cards/retro-quick-trigger.png", "texture/cards/classic-quick-trigger.png"},
+    {6, "texture/cards/retro-thruster-wash.png", "texture/cards/classic-thruster-wash.png"},
+    {7, "texture/cards/retro-scrap-sifter.png", "texture/cards/classic-scrap-sifter.png"},
+    {8, "texture/cards/retro-magnetic-rig.png", "texture/cards/classic-magnetic-rig.png"},
+    {9, "texture/cards/retro-reinforced-frame.png", "texture/cards/classic-reinforced-frame.png"},
+    {10, "texture/cards/retro-tailshot-gyro.png", "texture/cards/classic-tailshot-gyro.png"},
+    {11, "texture/cards/retro-extended-tanks.png", "texture/cards/classic-extended-tanks.png"},
+    {12, "texture/cards/retro-medkit-tuning.png", "texture/cards/classic-medkit-tuning.png"},
+};
+
+Texture2D StyledDraftCardTexture(int upgradeId) {
+    for (const auto& entry : draftTextures) {
+        if (entry.upgradeId == upgradeId) {
+            return shipStyle == ShipStyle::Retro ? entry.retro : entry.classic;
+        }
+    }
+    return {};
+}
 
 Texture2D StyledBombTexture() {
     const bool retro = shipStyle == ShipStyle::Retro;
@@ -59,6 +94,13 @@ Texture2D StyledShipTexture(Texture2D base) {
 }
 
 void LoadAllTextures() {
+    for (auto& entry : draftTextures) {
+        entry.retro = LoadTexture(entry.retroPath);
+        entry.classic = LoadTexture(entry.classicPath);
+        if (entry.retro.id) SetTextureFilter(entry.retro, TEXTURE_FILTER_POINT);
+        if (entry.classic.id) SetTextureFilter(entry.classic, TEXTURE_FILTER_BILINEAR);
+    }
+
     falcon = LoadTexture("texture/falcon.png");
     xWing = LoadTexture("texture/xWing.png");
     yWing = LoadTexture("texture/YWing.png");
@@ -105,6 +147,13 @@ void LoadAllTextures() {
 }
 
 void UnloadAllTextures() {
+    for (auto& entry : draftTextures) {
+        if (entry.retro.id) UnloadTexture(entry.retro);
+        if (entry.classic.id) UnloadTexture(entry.classic);
+        entry.retro = {};
+        entry.classic = {};
+    }
+
     for (auto& entry : fleet) {
         if (entry.alternative.id) UnloadTexture(entry.alternative);
         entry.alternative = {};
