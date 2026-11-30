@@ -195,6 +195,7 @@ static void DamageAsteroidFromShip(int index, float damage) {
 }
 
 static void DestroyEnemyFromAsteroid(Enemy& enemy) {
+    SpawnFloatingText(enemy.position, "BOOM!", {255, 155, 100, 255});
     SpawnShipExplosion(enemy.position);
     float driftRad = (enemy.direction - 90.0f) * DEG2RAD;
     Vector2 driftVelocity = {

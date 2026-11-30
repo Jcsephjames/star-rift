@@ -1075,16 +1075,16 @@ static void CheckLaserEnemyCollisions() {
 
             if (CheckCollisionPointCircle(laser->position, enemy.position, enemy.radius)) {
                 float damage = (float)laser->damage;
-                if (IsTailshot(enemy, *laser)) {
-                    damage *= runMods.tailshotMult;
-                    SpawnFloatingText(enemy.position, "Tailshot!", (Color){ 80, 255, 120, 255 });
-                }
+                const bool tailshot = IsTailshot(enemy, *laser);
+                if (tailshot) damage *= runMods.tailshotMult;
+                if (tailshot) SpawnFloatingText(enemy.position, "Tailshot!", {80, 255, 120, 255});
 
                 enemy.health -= damage;
                 enemy.hitFlashTimer = 0.15f;
                 SpawnLaserImpact(laser->position);
 
                 if (enemy.health <= 0.0f) {
+                    if (!tailshot) SpawnFloatingText(enemy.position, "BLASTED!", {125, 225, 255, 255});
                     HandleEnemyDeath(enemy);
                 }
 
@@ -1147,6 +1147,7 @@ static void CheckEnemyLaserPlayerCollisions(float deltaTime) {
 }
 
 static void DestroyEnemyFromCollision(Enemy& enemy) {
+    SpawnFloatingText(enemy.position, "RAMMED!", {255, 192, 109, 255});
     HandleEnemyDeath(enemy);
 }
 
