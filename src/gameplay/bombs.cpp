@@ -125,10 +125,16 @@ void DrawBombs() {
     for (const auto& bomb : bombs) {
         const float progress = std::min(bomb.age / fuse, 1.0f);
         const Color tint = ColorLerp(gold, RED, progress);
-        DrawCircleLinesV(bomb.position, blastRadius, Fade(tint, 0.35f));
-        if (progress > 0.0f) {
-            DrawRing(bomb.position, blastRadius - 2.0f, blastRadius,
-                     -90.0f, -90.0f + progress * 360.0f, 96, tint);
+        constexpr int circleSegments = 96;
+        const float sweep = progress * 360.0f;
+        const int segments = int(std::ceil(progress * circleSegments));
+        Vector2 previous = {bomb.position.x, bomb.position.y - blastRadius};
+        for (int i = 1; i <= segments; ++i) {
+            const float angle = (-90.0f + std::min(sweep, i * 360.0f / circleSegments)) * DEG2RAD;
+            const Vector2 next = {bomb.position.x + cosf(angle) * blastRadius,
+                                  bomb.position.y + sinf(angle) * blastRadius};
+            DrawLineV(previous, next, tint);
+            previous = next;
         }
         if (sprite.id) {
             constexpr float spriteWidth = 18.0f, spriteHeight = 9.0f;
