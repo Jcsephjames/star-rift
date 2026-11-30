@@ -132,9 +132,9 @@ float GetAsteroidHealth(AsteroidSize size) {
 
 static float RollAsteroidRadius(AsteroidSize size) {
     switch (size) {
-        case SMALL: return GetRandomValue(15, 22);
-        case MEDIUM: return GetRandomValue(25, 38);
-        case LARGE: return GetRandomValue(44, 60);
+        case SMALL: return GetRandomValue(11, 19);
+        case MEDIUM: return GetRandomValue(24, 36);
+        case LARGE: return GetRandomValue(50, 70);
     }
     return 15.0f;
 }
@@ -174,13 +174,9 @@ static void DestroyAsteroidAt(int index) {
 
     if (asteroidsMode) {
         asteroidsCleared++;
-        if (asteroid.size == SMALL) {
-            currentRun.score += 10;
-        } else if (asteroid.size == MEDIUM) {
-            currentRun.score += 20;
-        } else if (asteroid.size == LARGE) {
-            currentRun.score += 30;
-        }
+        const int points = asteroid.size == SMALL ? 10 : asteroid.size == MEDIUM ? 20 : 30;
+        currentRun.score += points;
+        SpawnFloatingText(asteroid.position, TextFormat("+%d", points), {130, 225, 255, 255});
         CheckAsteroidsVictory();
     }
 }
