@@ -1,27 +1,46 @@
 #include "hangar.hpp"
+#include "arcadeInput.hpp"
+#include "arcadeText.hpp"
+#include "audio.hpp"
+#include <algorithm>
 #include "globals.hpp"
 #include "metaProgression.hpp"
 #include <cstdio>
 
-void Hangar::Update() {
-    for (int i = 0; i < META_ITEM_COUNT; i++) {
-        if (IsKeyPressed(KEY_ONE + i)) {
-            if (IsMetaOwned(i) && IsMetaCosmetic(i)) {
-                TryToggleMetaItem(i);
-            } else {
-                TryPurchaseMetaItem(i);
-            }
-        }
-    }
+static constexpr int ITEMS_PER_ROW = 4;
+
+static bool ActivateItem(int i) {
+    if (IsMetaOwned(i)) return IsMetaCosmetic(i) && TryToggleMetaItem(i);
+    return TryPurchaseMetaItem(i);
 }
 
-static void DrawHangarCard(int itemX, int cardY, int cardWidth, int cardHeight, int itemId) {
+void Hangar::Update() {
+    const int old = selectedItem;
+    const int rowStart = selectedItem / ITEMS_PER_ROW * ITEMS_PER_ROW;
+    const int rowEnd = std::min(rowStart + ITEMS_PER_ROW, int(META_ITEM_COUNT));
+    if (PadPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT)) selectedItem = std::max(rowStart, selectedItem - 1);
+    if (PadPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) selectedItem = std::min(rowEnd - 1, selectedItem + 1);
+    if (PadPressed(GAMEPAD_BUTTON_LEFT_FACE_UP) && selectedItem >= ITEMS_PER_ROW) selectedItem -= ITEMS_PER_ROW;
+    if (PadPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN) && rowEnd < META_ITEM_COUNT)
+        selectedItem = std::min(int(META_ITEM_COUNT) - 1, selectedItem + ITEMS_PER_ROW);
+    if (old != selectedItem) PlaySfx(SfxId::MENU_NAVIGATE);
+
+    for (int i = 0; i < META_ITEM_COUNT; ++i) {
+        if (!IsKeyPressed(KEY_ONE + i)) continue;
+        selectedItem = i;
+        if (ActivateItem(i)) PlaySfx(SfxId::MENU_CONFIRM);
+        return;
+    }
+    if (PadPressed(GAMEPAD_BUTTON_RIGHT_FACE_DOWN) && ActivateItem(selectedItem)) PlaySfx(SfxId::MENU_CONFIRM);
+}
+
+static void DrawHangarCard(int itemX, int cardY, int cardWidth, int cardHeight, int itemId, bool selected) {
     bool owned = IsMetaOwned(itemId);
     Color bg = owned ? (Color){ 35, 55, 40, 240 } : (Color){ 35, 35, 48, 240 };
     Color border = owned ? LIME : (Color){ 80, 80, 100, 255 };
 
     DrawRectangle(itemX, cardY, cardWidth, cardHeight, bg);
-    DrawRectangleLines(itemX, cardY, cardWidth, cardHeight, border);
+    DrawRectangleLinesEx({float(itemX), float(cardY), float(cardWidth), float(cardHeight)}, selected ? 3.0f : 1.0f, selected ? GOLD : border);
 
     char line[128];
     snprintf(line, sizeof(line), "[%d] %s", itemId + 1, GetMetaItemName(itemId));
@@ -68,10 +87,12 @@ void Hangar::Draw() const {
     DrawCreditsBadge((int)panelX + 24, (int)panelY + 18, 20);
 
     char hint[96];
-    snprintf(hint, sizeof(hint), "Press 1-%d: purchase or toggle   |   BACKSPACE: Menu", META_ITEM_COUNT);
-    DrawText(hint, (int)panelX + panelWidth / 2 - MeasureText(hint, 14) / 2, (int)panelY + 22, 14, DARKGRAY);
+    const bool gamepad = ArcadePad() >= 0;
+    if (gamepad) snprintf(hint, sizeof(hint), "D-pad: Browse  |  A: Buy / Toggle  |  B: Menu");
+    else snprintf(hint, sizeof(hint), "1-%d: Buy / Toggle  |  Backspace: Menu", META_ITEM_COUNT);
+    DrawArcadeText(hint, (int)panelX + panelWidth / 2 - ArcadeWidth(hint, 14) / 2, (int)panelY + 22, 14, LIGHTGRAY);
 
-    const int itemsPerRow = 4;
+    const int itemsPerRow = ITEMS_PER_ROW;
     const int cardWidth = 200;
     const int cardHeight = 190;
     const int cardSpacing = 16;
@@ -94,6 +115,6 @@ void Hangar::Draw() const {
         int itemX = rowStartX + col * (cardWidth + cardSpacing);
         int cardY = cardYStart + row * (cardHeight + rowSpacing);
 
-        DrawHangarCard(itemX, cardY, cardWidth, cardHeight, i);
+        DrawHangarCard(itemX, cardY, cardWidth, cardHeight, i, gamepad && i == selectedItem);
     }
 }

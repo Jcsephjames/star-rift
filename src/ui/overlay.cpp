@@ -328,13 +328,21 @@ ScrapDisplay::ScrapDisplay(Vector2 pos, OverlaySize overlaySize)
 void ScrapDisplay::Draw(int scrap) const
 {
     Color backboxColor = { 35, 35, 35, 150 };
-    const char* label = enemiesOn && !asteroidsMode
-        ? TextFormat("Scrap: %d / %d", scrap, GetNextDraftScrapTarget())
+    const bool hasDraft = enemiesOn && !asteroidsMode;
+    const int target = GetNextDraftScrapTarget();
+    const char* label = hasDraft
+        ? TextFormat("Scrap: %d / %d", scrap, target)
         : TextFormat("Scrap: %d", scrap);
     const float boxWidth = fmaxf(width, ArcadeWidth(label, 20) + 20.0f);
     const float x = gameWidth - boxWidth - 10.0f;
-    DrawRectangle(x, position.y, boxWidth, height, backboxColor);
+    DrawRectangle(x, position.y, boxWidth, height + (hasDraft ? 7 : 0), backboxColor);
     DrawArcadeText(label, x + 10, position.y + 5, 20, {210, 170, 110, 255});
+    if (hasDraft && target > 0) {
+        const float fraction = fminf(1.0f, fmaxf(0.0f, float(scrap) / target));
+        const int w = int(boxWidth) - 20;
+        DrawRectangle(int(x) + 10, int(position.y + height), w, 3, {72, 61, 46, 255});
+        DrawRectangle(int(x) + 10, int(position.y + height), int(w * fraction), 3, GOLD);
+    }
 }
 
 void HealthBar::Draw(float lifebar) const

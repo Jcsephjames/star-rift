@@ -20,6 +20,7 @@ enum class SfxId {
     MENU_NAVIGATE,
     MENU_CONFIRM,
     BOOST_STALL,
+    BOSS_CHARGE,
     COUNT
 };
 

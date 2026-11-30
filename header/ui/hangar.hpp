@@ -5,6 +5,7 @@
 #include "raylib.h"
 
 class Hangar {
+    int selectedItem = 0;
 public:
     void Update();
     void Draw() const;

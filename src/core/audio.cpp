@@ -37,6 +37,7 @@ static bool ambientLoaded[(int)MusicId::COUNT] = {};
 static MusicId currentMusic = MusicId::COUNT;
 static float laserSfxCooldown = 0.0f;
 static float impactSfxCooldown = 0.0f;
+static float draftDuckTime = 0.0f;
 
 static const char* SFX_PATHS[(int)SfxId::COUNT] = {
     "assets/audio/laser_fire.wav",
@@ -49,13 +50,14 @@ static const char* SFX_PATHS[(int)SfxId::COUNT] = {
     "assets/audio/health_pickup.wav",
     "assets/audio/scrap_pickup.wav",
     "assets/audio/wave_announce.wav",
-    "assets/audio/card_draft_open.wav",
+    nullptr, // Use the procedural draft chime.
     "assets/audio/upgrade_select.wav",
     "assets/audio/emp_pulse.wav",
     "assets/audio/game_over.wav",
     "assets/audio/menu_navigate.wav",
     "assets/audio/menu_confirm.wav",
     "assets/audio/boost_stall.wav",
+    nullptr, // Use the procedural Death Star charge cue.
 };
 
 static const char* MUSIC_PATHS[(int)MusicId::COUNT] = {
@@ -178,12 +180,29 @@ static Wave GenWaveAnnounceWave() {
 }
 
 static Wave GenCardDraftOpenWave() {
-    return MakeProceduralWave((int)(SAMPLE_RATE * 0.3f), 0.3f,
-        [](float t, float duration) -> float {
-            float env = 1.0f - (t / duration);
-            float freq = 300.0f + t * 1200.0f;
-            return sinf(2.0f * PI * freq * t) * env * 0.32f;
-        });
+    constexpr float length = 0.46f;
+    return MakeProceduralWave(int(SAMPLE_RATE * length), length, [](float t, float) {
+        const float notes[] = {659.25f, 830.61f, 987.77f};
+        float sample = 0.0f;
+        for (int i = 0; i < 3; ++i) {
+            const float local = t - i * 0.075f;
+            if (local < 0.0f || local >= 0.30f) continue;
+            const float envelope = fminf(1.0f, local / 0.009f) * powf(1.0f - local / 0.30f, 2.0f);
+            const float phase = 2.0f * PI * notes[i] * local;
+            sample += envelope * (0.32f * sinf(phase) + 0.10f * sinf(phase * 2.0f));
+        }
+        return sample;
+    });
+}
+
+static Wave GenBossChargeWave() {
+    constexpr float length = 0.65f;
+    return MakeProceduralWave(int(SAMPLE_RATE * length), length, [](float t, float duration) {
+        const float progress = t / duration;
+        const float phase = 2.0f * PI * (380.0f * t + 510.0f * t * t);
+        const float ramp = fminf(1.0f, t / 0.025f) * fminf(1.0f, (duration - t) / 0.018f);
+        return ramp * (0.40f + 0.60f * progress) * (0.30f * sinf(phase) + 0.15f * sinf(2.0f * phase));
+    });
 }
 
 static Wave GenUpgradeSelectWave() {
@@ -294,13 +313,14 @@ static Wave (*PROCEDURAL_GENERATORS[(int)SfxId::COUNT])() = {
     GenMenuNavigateWave,
     GenMenuConfirmWave,
     GenBoostStall,
+    GenBossChargeWave,
 };
 
 static void LoadSfx(SfxId id) {
     int idx = (int)id;
     if (sfxLoaded[idx]) return;
 
-    if (FileExists(SFX_PATHS[idx])) {
+    if (SFX_PATHS[idx] && FileExists(SFX_PATHS[idx])) {
         sfx[idx] = LoadSound(SFX_PATHS[idx]);
     } else {
         Wave wave = PROCEDURAL_GENERATORS[idx]();
@@ -394,7 +414,8 @@ void UpdateAudio() {
     if (impactSfxCooldown > 0.0f) impactSfxCooldown -= deltaTime;
 
     float sfxVol = GetEffectiveSfxVolume();
-    float musicVol = GetEffectiveMusicVolume();
+    draftDuckTime = fmaxf(0.0f, draftDuckTime - deltaTime);
+    const float musicVol = GetEffectiveMusicVolume() * (1.0f - 0.48f * fminf(1.0f, draftDuckTime / 0.27f));
 
     for (int i = 0; i < (int)SfxId::COUNT; i++) {
         if (sfxLoaded[i]) {
@@ -436,6 +457,7 @@ static void PlaySfxInternal(SfxId id, float pitch, float cooldown) {
 }
 
 void PlaySfx(SfxId id) {
+    if (id == SfxId::CARD_DRAFT_OPEN && GetEffectiveSfxVolume() > 0.0f) draftDuckTime = 0.57f;
     float pitch = 0.95f + (float)GetRandomValue(0, 10) / 100.0f;
     float cooldown = 0.0f;
 
@@ -443,6 +465,10 @@ void PlaySfx(SfxId id) {
         case SfxId::LASER_FIRE:
         case SfxId::ENEMY_LASER_FIRE:
             cooldown = 0.04f;
+            break;
+        case SfxId::CARD_DRAFT_OPEN:
+        case SfxId::BOSS_CHARGE:
+            pitch = 1.0f;
             break;
         case SfxId::LASER_IMPACT:
             cooldown = 0.03f;

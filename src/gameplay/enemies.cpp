@@ -1006,6 +1006,7 @@ static void UpdateBossStationAI(Enemy* enemy, float deltaTime, float distance, f
 
     if (distance < 920.0f && enemy->timeSinceLastShot >= enemy->ship.shotCooldown) {
         enemy->telegraphTimer = 0.65f;
+        PlaySfx(SfxId::BOSS_CHARGE);
         enemy->pendingFireDirection = angleToPlayer;
     }
 }
