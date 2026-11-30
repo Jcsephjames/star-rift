@@ -17,7 +17,11 @@ constexpr float targetDamage = 40.0f, selfDamage = 20.0f;
 constexpr Color gold = BOMB_GOLD;
 struct Bomb { Vector2 position; float age = 0; };
 std::vector<Bomb> bombs;
-std::vector<Vector2> pickups;
+// 1.25 times the midpoint of health (12s) and scrap (14s).
+constexpr float pickupLifetime = 16.25f;
+constexpr float pickupFadeTime = 2.0f;
+struct BombPickup { Vector2 position; float remaining = pickupLifetime; };
+std::vector<BombPickup> pickups;
 int ammo, capacity;
 
 bool Within(Vector2 a, Vector2 b, float radius) {
@@ -71,12 +75,12 @@ void SpawnBomberPickup(const Ship& ship, Vector2 position) {
     if (ship.name == YWingShip.name || ship.name == TieBomberShip.name) {
         position.x = std::clamp(position.x, 20.0f, gameWidth - 20.0f);
         position.y = std::clamp(position.y, 20.0f, gameHeight - 20.0f);
-        pickups.push_back(position);
+        pickups.push_back({position});
     }
 }
 
 void SpawnBossBombRefill() {
-    if (ammo == 0) pickups.push_back({gameWidth * 0.5f, gameHeight * 0.65f});
+    if (ammo == 0) pickups.push_back({{gameWidth * 0.5f, gameHeight * 0.65f}});
 }
 
 void UpdateBombs(float deltaTime) {
@@ -93,28 +97,29 @@ void UpdateBombs(float deltaTime) {
             if (game.gameOver) return;
         } else ++it;
     }
-    for (auto it = pickups.begin(); it != pickups.end() && ammo < capacity;) {
-        if (Within(*it, player.position, 28.0f)) {
+    for (auto it = pickups.begin(); it != pickups.end();) {
+        it->remaining -= deltaTime;
+        if (it->remaining <= 0.0f) {
+            it = pickups.erase(it);
+        } else if (ammo < capacity && Within(it->position, player.position, 28.0f)) {
             ++ammo;
-            SpawnFloatingText(*it, "+1 BOMB", gold);
+            SpawnFloatingText(it->position, "+1 BOMB", gold);
             it = pickups.erase(it);
         } else ++it;
     }
 }
 
 void DrawBombs() {
-    for (Vector2 position : pickups) {
-        constexpr float size = 14.0f;
+    for (const auto& pickup : pickups) {
+        const Vector2 position = pickup.position;
+        const float alpha = std::min(pickup.remaining / pickupFadeTime, 1.0f);
+        constexpr float size = 8.0f;
         const float pulse = 0.75f + 0.25f * sinf(float(GetTime()) * 5.0f + position.x * 0.03f);
         const Vector2 corners[] = {{position.x, position.y - size}, {position.x + size, position.y},
                                    {position.x, position.y + size}, {position.x - size, position.y}};
-        DrawTriangle(corners[0], corners[3], corners[2], {49, 36, 16, 240});
-        DrawTriangle(corners[0], corners[2], corners[1], {49, 36, 16, 240});
-        for (int i = 0; i < 4; ++i) {
-            DrawLineEx(corners[i], corners[(i + 1) % 4], 2.0f, Fade(gold, pulse));
-            DrawCircleV(corners[i], 1.5f, Fade(gold, pulse));
-        }
-        DrawArcadeText("B", position.x - ArcadeWidth("B", 12) / 2.0f, position.y - 6, 12, gold);
+        for (int i = 0; i < 4; ++i)
+            DrawLineEx(corners[i], corners[(i + 1) % 4], 1.5f, Fade(gold, pulse * alpha));
+        DrawArcadeText("B", position.x - ArcadeWidth("B", 8) / 2.0f, position.y - 4, 8, Fade(gold, alpha));
     }
     const Texture2D sprite = StyledBombTexture();
     for (const auto& bomb : bombs) {
@@ -122,14 +127,14 @@ void DrawBombs() {
         const Color tint = ColorLerp(gold, RED, progress);
         DrawCircleLinesV(bomb.position, blastRadius, Fade(tint, 0.4f + progress * 0.45f));
         if (sprite.id) {
-            constexpr float spriteWidth = 36.0f, spriteHeight = 18.0f;
+            constexpr float spriteWidth = 18.0f, spriteHeight = 9.0f;
             DrawTexturePro(sprite, {0, 0, float(sprite.width), float(sprite.height)},
                            {bomb.position.x, bomb.position.y, spriteWidth, spriteHeight},
                            {spriteWidth / 2, spriteHeight / 2}, 0, WHITE);
         } else {
             DrawPoly(bomb.position, 6, triggerRadius, 30, tint);
         }
-        if (progress > 0.0f) DrawRing(bomb.position, 19, 21, -90, -90 + progress * 360, 32, tint);
+        if (progress > 0.0f) DrawRing(bomb.position, 10, 11, -90, -90 + progress * 360, 32, tint);
     }
 }
 
