@@ -1,5 +1,6 @@
 #include "playtestLog.hpp"
 #include "asteroids.hpp"
+#include "contact.hpp"
 #include <raylib.h>
 #include <raymath.h>
 #include <vector>
@@ -471,8 +472,6 @@ void CheckAsteroidAsteroidCollisions() {
     }
 }
 void CheckAsteroidPlayerCollisions(float deltaTime) {
-    player.damageCooldown -= deltaTime;
-    if (player.damageCooldown < 0.0f) player.damageCooldown = 0.0f;
 
     for (int i = 0; i < MAX_ASTEROIDS; i++) {
         Asteroid& asteroid = asteroids[i];
@@ -480,44 +479,55 @@ void CheckAsteroidPlayerCollisions(float deltaTime) {
 
         float radius = asteroid.radius;
         float totalRadius = radius + player.radius;
-        float distance = Vector2Distance(asteroid.position, player.position);
-
-        if (distance < totalRadius) {
-            Vector2 collisionNormal = Vector2Normalize(Vector2Subtract(player.position, asteroid.position));
-            float asteroidSpeed = Vector2Length(asteroid.velocity);
-            float playerSpeed = Vector2Length(player.velocity);
-            const PlaytestContact contact{asteroid.position.x, asteroid.position.y, asteroid.velocity.x, asteroid.velocity.y, i,
-                fmaxf(0.0f, -Vector2DotProduct(Vector2Subtract(player.travelVelocity, asteroid.velocity), collisionNormal))};
-            LogPlaytestEvent("contact", player.damageCooldown > 0.0f ? "rock_protected" : "rock_open", RockSize(asteroid.size), asteroid.age, 0, 0, 0, &contact);
-            float pushStrength = asteroidSpeed * (asteroid.size + 1) * 0.1f;
-
-            player.velocity = Vector2Add(player.velocity, Vector2Scale(collisionNormal, pushStrength * 0.25f));
-            asteroid.velocity = Vector2Add(asteroid.velocity, Vector2Scale(collisionNormal, -pushStrength * 0.05f));
-
-            if (player.damageCooldown <= 0.0f) {
-                float baseDamage = asteroidSpeed * (asteroid.size + 1) * 0.1f;
-                float damageMult = player.ship.GetPlayerCollisionDamageMultiplier(
-                    player.direction, player.position, asteroid.position);
-                float damage = baseDamage * damageMult;
-                if (damage > 0.0f) {
-                    ApplyLoggedDamage("asteroid_collision", RockSize(asteroid.size), baseDamage, GetEffectiveMeleeDamageTaken(damage), asteroidSpeed);
-                    player.damageCooldown = 1.0f;
-                    TriggerPlayerHitShake(damage);
-
-                    if (debugging) {
-                        TraceLog(LOG_INFO, "Player hit! Damage: %.2f | Health: %.2f", damage, player.life);
-                    }
-                }
+        Vector2 offset = ContactOffset(asteroid.position, player.position);
+        float distance = Vector2Length(offset);
+        if (distance > totalRadius + 3.0f) asteroid.touchingPlayer = false;
+        if (distance >= totalRadius) continue;
+        Vector2 normal = distance > 0.001f ? Vector2Scale(offset, 1.0f / distance) : Vector2{1, 0};
+        float closing = ContactClosingSpeed(Vector2Add(player.travelVelocity, player.velocity), asteroid.velocity, normal);
+        bool fresh = !asteroid.touchingPlayer;
+        asteroid.touchingPlayer = true;
+        float protection = player.damageCooldown;
+        float base = 300.0f * (asteroid.size + 1) * 0.1f * ContactSpeedFactor(closing);
+        float arc = player.ship.GetPlayerCollisionDamageMultiplier(
+            player.direction, player.position, Vector2Subtract(player.position, offset));
+        PlaytestContact contact{asteroid.position.x, asteroid.position.y, asteroid.velocity.x, asteroid.velocity.y, i, closing, closing};
+        contact.speedFactor = ContactSpeedFactor(closing); contact.incomingBase = base; contact.playerArc = arc;
+        float incoming = 0, outgoing = 0;
+        if (fresh && protection <= 0.0f) {
+            incoming = GetEffectiveMeleeDamageTaken(base * arc);
+            if (incoming > 0) {
+                ApplyLoggedDamage("asteroid_collision", RockSize(asteroid.size), base, incoming, closing);
+                player.damageCooldown = 1.0f;
+                TriggerPlayerHitShake(incoming);
             }
-
-            if (asteroid.collisionDamageCooldown <= 0.0f) {
-                float shipDamage = playerSpeed * 0.08f + 2.0f;
-                DamageAsteroidFromShip(i, shipDamage);
+        }
+        if (fresh && asteroid.collisionDamageCooldown <= 0.0f) {
+            outgoing = GetEffectiveOutgoingMeleeDamage(player.ship.ComputeMeleeDamage(closing));
+            if (outgoing > 0) {
+                DamageAsteroidFromShip(i, outgoing);
                 asteroid.collisionDamageCooldown = 0.8f;
             }
         }
+        contact.incomingFinal = incoming; contact.outgoingRam = outgoing;
+        if (fresh) LogPlaytestEvent("contact", protection > 0 ? "rock_protected" : "rock_open", RockSize(asteroid.size), asteroid.age, 0, 0, 0, &contact);
+        if (fresh && debugging) TraceLog(LOG_INFO,
+            "CONTACT time=%.3f asteroid=%d size=%d pv=(%.2f,%.2f) av=(%.2f,%.2f) normal=(%.3f,%.3f) closing=%.2f factor=%.3f protection=%.2f base_in=%.2f arc=%.2f taken_mult=%.2f dr=%.2f in=%.2f out=%.2f hull=%.2f",
+            GetTime(), i, asteroid.size, player.travelVelocity.x + player.velocity.x, player.travelVelocity.y + player.velocity.y, asteroid.velocity.x, asteroid.velocity.y,
+            normal.x, normal.y, closing, ContactSpeedFactor(closing), protection, base, arc,
+            runMods.meleeDamageTakenMult, runMods.meleeDamageReduction, incoming, outgoing, player.life);
+        if (!asteroid.active || player.life <= 0) continue;
+        float correction = (totalRadius - distance + 0.5f) * 0.5f;
+        player.position = Vector2Add(player.position, Vector2Scale(normal, correction));
+        asteroid.position = Vector2Subtract(asteroid.position, Vector2Scale(normal, correction));
+        if (fresh) {
+            float impulse = (closing + ContactBounceSpeed(closing)) * 0.5f;
+            player.velocity = Vector2Add(player.velocity, Vector2Scale(normal, impulse));
+            asteroid.velocity = Vector2Subtract(asteroid.velocity, Vector2Scale(normal, impulse));
+        }
     }
 }
+
 void CheckAsteroidEnemyCollisions(float deltaTime) {
     if (!enemiesOn || asteroidsMode) return;
 

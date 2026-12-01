@@ -4,6 +4,8 @@ struct PlaytestContact {
     int slot;
     float actualClosingSpeed = 0, gameApproachSpeed = 0;
     float baseRam = 0, outgoingRam = 0;
+    float speedFactor = 0, incomingBase = 0, incomingFinal = 0;
+    float playerArc = 1, enemyArc = 1;
 };
 void StartPlaytestLog();
 void FinishPlaytestLog(const char* outcome);

@@ -1,6 +1,7 @@
 #include "arcadeInput.hpp"
 #include "stdio.h"
 #include "ship.hpp"
+#include "contact.hpp"
 #include "textures.hpp"
 #include "globals.hpp"
 #include "runModifiers.hpp"
@@ -71,7 +72,8 @@ float Ship::GetEnemyCollisionDamageMultiplier(float facingDirection, Vector2 tar
 }
 
 float Ship::ComputeMeleeDamage(float approachSpeed, float tierMultiplier) const {
-    float base = (8.0f + approachSpeed * 0.09f + (float)damage * 0.38f) * tierMultiplier;
+    float base = (8.0f + 300.0f * 0.09f + (float)damage * 0.38f)
+        * ContactSpeedFactor(approachSpeed) * tierMultiplier;
     return base * meleeDamageMultiplier;
 }
 

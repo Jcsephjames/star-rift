@@ -88,6 +88,9 @@ void Game::Update()
         return;
     }
 
+    // One shared protection clock for ships, lasers and rocks.
+    player.damageCooldown = fmaxf(0.0f, player.damageCooldown - deltaTime);
+
     // GAME UPDATES
     TimerLogic(deltaTime);
     UpdateOverhealShield(deltaTime);

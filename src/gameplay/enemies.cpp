@@ -1,5 +1,6 @@
 #include "playtestLog.hpp"
 #include "enemies.hpp"
+#include "contact.hpp"
 #include "arcadeText.hpp"
 #include "textures.hpp"
 #include "audio.hpp"
@@ -1134,8 +1135,6 @@ static void CheckLaserEnemyCollisions() {
 }
 
 static void CheckEnemyLaserPlayerCollisions(float deltaTime) {
-    player.damageCooldown -= deltaTime;
-    if (player.damageCooldown < 0.0f) player.damageCooldown = 0.0f;
 
     for (int i = 0; i < (int)activeLasers.size(); ) {
         Laser* laser = activeLasers[i];
@@ -1193,69 +1192,70 @@ static float GetTierCollisionMultiplier(EnemyTier tier) {
     }
 }
 
-// Use the player's own travel into the contact, not nominal speed or knockback.
-static float GetRamImpactSpeed(Vector2 travel, Vector2 outwardNormal) {
-    return fmaxf(0.0f, -Vector2DotProduct(travel, outwardNormal));
-}
-
-static float GetEnemyApproachSpeed(const Enemy& enemy) {
-    return enemy.ship.speed * fmaxf(enemy.thrustBoost, 1.0f);
-}
-
 static void CheckEnemyPlayerCollisions() {
-    const float minRamSpeed = 35.0f;
-    const float travelSpeed = Vector2Length(player.travelVelocity);
-
     for (int i = 0; i < MAX_ENEMIES; i++) {
         Enemy& enemy = enemies[i];
         if (!enemy.active) continue;
-
-        float totalRadius = enemy.radius + player.radius;
-        if (Vector2Distance(enemy.position, player.position) >= totalRadius) continue;
-
-        Vector2 collisionNormal = Vector2Normalize(Vector2Subtract(player.position, enemy.position));
-        PlaytestContact contact{enemy.position.x, enemy.position.y, 0, 0, i};
-        const float playerApproach = GetRamImpactSpeed(player.travelVelocity, collisionNormal);
-        contact.actualClosingSpeed = playerApproach;
-        contact.gameApproachSpeed = playerApproach;
-        LogPlaytestEvent("contact", player.damageCooldown > 0.0f ? "ship_protected" : "ship_open", enemy.ship.name.c_str(), 0, 0, 0, 0, &contact);
-        player.velocity = Vector2Add(player.velocity, Vector2Scale(collisionNormal, 40.0f));
-
-        float tierMult = GetTierCollisionMultiplier(enemy.tier);
-        float enemyApproach = GetEnemyApproachSpeed(enemy);
-
-        if (player.damageCooldown <= 0.0f) {
-            float baseDamage = enemy.ship.ComputeMeleeDamage(enemyApproach, tierMult);
-            float damageMult = player.ship.GetPlayerCollisionDamageMultiplier(
-                player.direction, player.position, enemy.position);
-            float damage = baseDamage * damageMult;
-            if (damage > 0.0f) {
-                ApplyLoggedDamage("ship_collision", enemy.ship.name.c_str(), baseDamage, GetEffectiveMeleeDamageTaken(damage), enemyApproach);
+        bool wrap = !enemy.enteringScreen && enemy.tier != EnemyTier::DEATH_STAR;
+        Vector2 offset = ContactOffset(enemy.position, player.position, wrap);
+        float distance = Vector2Length(offset);
+        float radius = enemy.radius + player.radius;
+        if (distance > radius + 3.0f) enemy.touchingPlayer = false;
+        if (distance >= radius) continue;
+        Vector2 normal = distance > 0.001f ? Vector2Scale(offset, 1.0f / distance) : Vector2{1, 0};
+        float closing = ContactClosingSpeed(Vector2Add(player.travelVelocity, player.velocity), enemy.velocity, normal);
+        bool fresh = !enemy.touchingPlayer;
+        enemy.touchingPlayer = true;
+        float incoming = 0, outgoing = 0;
+        float incomingBase = enemy.ship.ComputeMeleeDamage(closing, GetTierCollisionMultiplier(enemy.tier));
+        float outgoingBase = player.ship.ComputeMeleeDamage(closing);
+        float playerArc = player.ship.GetPlayerCollisionDamageMultiplier(
+            player.direction, player.position, Vector2Subtract(player.position, offset));
+        float enemyArc = enemy.ship.GetEnemyCollisionDamageMultiplier(
+            enemy.direction, enemy.position, Vector2Add(enemy.position, offset));
+        PlaytestContact contact{enemy.position.x, enemy.position.y, enemy.velocity.x, enemy.velocity.y, i, closing, closing, outgoingBase};
+        contact.speedFactor = ContactSpeedFactor(closing);
+        contact.incomingBase = incomingBase; contact.playerArc = playerArc; contact.enemyArc = enemyArc;
+        float protection = player.damageCooldown;
+        if (fresh && protection <= 0.0f) {
+            incoming = GetEffectiveMeleeDamageTaken(incomingBase * playerArc);
+            if (incoming > 0) {
+                ApplyLoggedDamage("ship_collision", enemy.ship.name.c_str(), incomingBase, incoming, closing);
                 player.damageCooldown = 0.8f;
-                TriggerPlayerHitShake(damage);
+                TriggerPlayerHitShake(incoming);
             }
         }
-
-        if (enemy.collisionDamageCooldown <= 0.0f && playerApproach >= minRamSpeed) {
-            float ramDamage = player.ship.ComputeMeleeDamage(playerApproach, 1.0f);
-            // Scale the flat damage component too, so a scrape cannot hit like a head-on ram.
-            ramDamage *= Clamp(playerApproach / travelSpeed, 0.0f, 1.0f);
-            contact.baseRam = ramDamage;
-            ramDamage = GetEffectiveOutgoingMeleeDamage(ramDamage);
-            ramDamage *= enemy.ship.GetEnemyCollisionDamageMultiplier(
-                enemy.direction, enemy.position, player.position);
-            if (ramDamage > 0.0f) {
-                contact.outgoingRam = ramDamage;
-                LogPlaytestEvent("target_hit", "ram", enemy.ship.name.c_str(), ramDamage, 0, 0, 0, &contact);
-                enemy.health -= ramDamage;
+        if (fresh && enemy.collisionDamageCooldown <= 0.0f) {
+            outgoing = GetEffectiveOutgoingMeleeDamage(outgoingBase) * enemyArc;
+            if (outgoing > 0) {
+                contact.outgoingRam = outgoing;
+                LogPlaytestEvent("target_hit", "ram", enemy.ship.name.c_str(), outgoing, 0, 0, 0, &contact);
+                enemy.health -= outgoing;
                 enemy.hitFlashTimer = 0.15f;
                 enemy.collisionDamageCooldown = 0.8f;
                 SpawnLaserImpact(enemy.position);
-
-                if (enemy.health <= 0.0f) {
-                    DestroyEnemyFromCollision(enemy);
-                }
             }
+        }
+        contact.incomingFinal = incoming;
+        if (fresh) LogPlaytestEvent("contact", protection > 0 ? "ship_protected" : "ship_open", enemy.ship.name.c_str(), 0, 0, 0, 0, &contact);
+        if (fresh && debugging) TraceLog(LOG_INFO,
+            "CONTACT time=%.3f wave=%d enemy=%d ship=%s pv=(%.2f,%.2f) ev=(%.2f,%.2f) normal=(%.3f,%.3f) closing=%.2f factor=%.3f protection=%.2f base_in=%.2f arc_in=%.2f taken_mult=%.2f dr=%.2f in=%.2f base_out=%.2f melee_mult=%.2f ram_mult=%.2f arc_out=%.2f out=%.2f hull=%.2f enemy_hull=%.2f",
+            GetTime(), GetEnemyWave(), i, enemy.ship.name.c_str(), player.travelVelocity.x + player.velocity.x, player.travelVelocity.y + player.velocity.y,
+            enemy.velocity.x, enemy.velocity.y, normal.x, normal.y, closing, ContactSpeedFactor(closing), protection,
+            incomingBase, playerArc, runMods.meleeDamageTakenMult, runMods.meleeDamageReduction,
+            incoming, outgoingBase, runMods.meleeDamageMult, runMods.collisionDamageMult, enemyArc,
+            outgoing, player.life, enemy.health);
+        if (enemy.health <= 0) { DestroyEnemyFromCollision(enemy); continue; }
+        if (player.life <= 0) continue;
+        // Separate even protected contacts; recoil only on entry, never every overlap frame.
+        float share = enemy.tier == EnemyTier::DEATH_STAR ? 1.0f : 0.5f;
+        float correction = radius - distance + 0.5f;
+        player.position = Vector2Add(player.position, Vector2Scale(normal, correction * share));
+        enemy.position = Vector2Subtract(enemy.position, Vector2Scale(normal, correction * (1.0f-share)));
+        if (fresh) {
+            float impulse = closing + ContactBounceSpeed(closing);
+            player.velocity = Vector2Add(player.velocity, Vector2Scale(normal, impulse * share));
+            enemy.contactRecoil = Vector2Subtract(enemy.contactRecoil, Vector2Scale(normal, impulse * (1.0f-share)));
         }
     }
 }
@@ -1460,7 +1460,6 @@ void EnemyUpdateLoop(float deltaTime) {
     UpdatePickups(deltaTime);
     CheckLaserEnemyCollisions();
     CheckEnemyLaserPlayerCollisions(deltaTime);
-    CheckEnemyPlayerCollisions();
 
     for (int i = 0; i < MAX_ENEMIES; i++) {
         Enemy* enemy = &enemies[i];
@@ -1479,7 +1478,11 @@ void EnemyUpdateLoop(float deltaTime) {
         UpdateEnemyTelegraph(enemy, deltaTime);
         enemy->thrustIntensity = 0.55f;
         enemy->thrustBoost = 1.0f;
+        Vector2 beforeMovement = enemy->position;
         UpdateEnemyAI(enemy, deltaTime);
+        enemy->position = Vector2Add(enemy->position, Vector2Scale(enemy->contactRecoil, deltaTime));
+        enemy->velocity = deltaTime > 0 ? Vector2Scale(Vector2Subtract(enemy->position, beforeMovement), 1.0f / deltaTime) : Vector2{0, 0};
+        enemy->contactRecoil = Vector2Scale(enemy->contactRecoil, expf(-12.0f * deltaTime));
 
         float deltaDir = AngleDifference(enemy->prevDirection, enemy->direction);
         enemy->rotationRate = deltaDir / deltaTime;
@@ -1506,6 +1509,7 @@ void EnemyUpdateLoop(float deltaTime) {
         };
         EmitEngineExhaust(exhaust);
     }
+    CheckEnemyPlayerCollisions();
 }
 
 void EnemyDrawAll() {

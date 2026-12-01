@@ -1,6 +1,7 @@
 #include "playtestLog.hpp"
 #include "arcadeInput.hpp"
 #include <raylib.h>
+#include <raymath.h>
 #include <vector>
 #include <math.h>
 #include <stdio.h>
@@ -23,6 +24,8 @@ void Player::InitPlayer()
     position = {gameWidth / 2.0f, gameHeight / 2.0f};
     direction = 0.0f;
     travelVelocity = {};
+    velocity = {};
+    damageCooldown = 0;
     player.maxHealth = GetEffectiveMaxHealth();
     life = player.maxHealth;
 
@@ -100,8 +103,8 @@ void Player::Update(float deltaTime)
     if (isBoosting) ship.boostTimer -= 120.0f * deltaTime;
     const float travelSpeed = moveSpeed * speedMultiplier * (isBoosting ? boost : 1.0f);
     travelVelocity = {cosf(rad) * travelSpeed, sinf(rad) * travelSpeed};
-    position.x += travelVelocity.x * deltaTime;
-    position.y += travelVelocity.y * deltaTime;
+    position = Vector2Add(position, Vector2Scale(Vector2Add(travelVelocity, velocity), deltaTime));
+    velocity = Vector2Scale(velocity, expf(-12.0f * deltaTime));
 
     ship.TryAutoFire(timeSinceLastShot, effectiveCooldown, position, direction, shotSpeed, GetEffectiveDamage(), GetEffectiveLaserRange());
 
