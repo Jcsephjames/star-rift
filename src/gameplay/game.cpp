@@ -79,6 +79,7 @@ void Game::Update()
     }
 
     if (gameOver) {
+        UpdateEffects(deltaTime);
         UpdateRunSummary();
         return;
     }

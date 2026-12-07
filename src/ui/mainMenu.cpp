@@ -8,6 +8,7 @@
 #include "metaProgression.hpp"
 #include "audio.hpp"
 #include "uiHelpers.hpp"
+#include <cmath>
 
 void MainMenu::Update() {
     if (IsKeyPressed(KEY_C) || PadPressed(GAMEPAD_BUTTON_RIGHT_FACE_UP)) {
@@ -85,7 +86,13 @@ void MainMenu::Draw() {
     Color runHistoryColor = (menuSelection == 4) ? selectionColor : nonSelectionColor;
     Color settingsColor = (menuSelection == 5) ? selectionColor : nonSelectionColor;
 
-    DrawTexture(starRift, gameWidth/2 - starRift.width/2, 120, WHITE);
+    const Texture2D title = StyledTitleTexture();
+    if (title.id != starRift.id) {
+        const float scale = fminf(590.0f / title.width, 194.0f / title.height);
+        DrawCenteredSprite(title, {gameWidth * 0.5f, 211.0f}, fmaxf(title.width, title.height) * scale, 0.0f, WHITE);
+    } else {
+        DrawTexture(title, gameWidth/2 - title.width/2, 120, WHITE);
+    }
     DrawCreditsBadge(gameWidth - 180, 12, 18);
 
     char victoriesLine[64];

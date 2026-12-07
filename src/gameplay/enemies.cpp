@@ -1062,7 +1062,7 @@ static void UpdateEnemyAI(Enemy* enemy, float deltaTime) {
 static void HandleEnemyDeath(Enemy& enemy, const char* cause, bool tailshotKill = false) {
     LogPlaytestEvent("kill", cause, enemy.ship.name.c_str());
     if (enemy.tier == EnemyTier::DEATH_STAR) {
-        SpawnExplosion(enemy.position, LARGE, false);
+        SpawnExplosion(enemy.position, LARGE, false, ImpactMaterial::Metal);
         SpawnFloatingText(
             { gameWidth / 2.0f, gameHeight * 0.32f },
             "FURNACE DESTROYED!",
@@ -1125,7 +1125,7 @@ static void CheckLaserEnemyCollisions() {
                 LogPlaytestEvent("target_hit", tailshot ? "tailshot" : "laser", enemy.ship.name.c_str(), damage);
                 enemy.health -= damage;
                 enemy.hitFlashTimer = 0.15f;
-                SpawnLaserImpact(laser->position);
+                SpawnLaserImpact(laser->position, laser->direction);
 
                 if (enemy.health <= 0.0f) {
                     SpawnFloatingText(enemy.position, "BLASTED!", {125, 225, 255, 255});
@@ -1180,7 +1180,7 @@ static void CheckEnemyLaserPlayerCollisions(float deltaTime) {
             if (player.damageCooldown <= 0.0f) {
                 ApplyLoggedDamage("enemy_laser", laser->sourceName.c_str(), laser->damage, GetEffectiveLaserDamageTaken((float)laser->damage));
                 player.damageCooldown = 0.6f;
-                SpawnLaserImpact(laser->position);
+                SpawnLaserImpact(laser->position, laser->direction);
                 TriggerPlayerHitShake((float)laser->damage);
             }
             delete laser;
@@ -1256,7 +1256,7 @@ static void CheckEnemyPlayerCollisions() {
                 enemy.health -= ramDamage;
                 enemy.hitFlashTimer = 0.15f;
                 enemy.collisionDamageCooldown = 0.8f;
-                SpawnLaserImpact(enemy.position);
+                SpawnLaserImpact(enemy.position, Vector2Subtract(enemy.position, player.position));
 
                 if (enemy.health <= 0.0f) {
                     DestroyEnemyFromCollision(enemy);

@@ -6,6 +6,7 @@
 #include "effects.hpp"
 #include "cardDraft.hpp"
 #include "runModifiers.hpp"
+#include "textures.hpp"
 #include <raymath.h>
 #include <cmath>
 
@@ -174,6 +175,7 @@ void UpdateScrapPickups(float deltaTime) {
 }
 
 void DrawScrapPickups() {
+    const Texture2D offcuts = StyledScrapTexture();
     for (int i = 0; i < MAX_SCRAP_PICKUPS; i++) {
         ScrapPickup* scrap = &scrapPickups[i];
         if (!scrap->active) continue;
@@ -186,6 +188,11 @@ void DrawScrapPickups() {
             if (!ember->active) continue;
 
             float emberAlpha = (ember->lifetime / ember->maxLifetime) * alpha;
+            if (offcuts.id) {
+                DrawRectangle(int(ember->position.x), int(ember->position.y), 2, 2,
+                              Fade({255, 160, 80, 255}, emberAlpha * 0.7f));
+                continue;
+            }
             DrawCircleV(
                 ember->position,
                 1.5f + ember->lifetime * 2.0f,
@@ -193,6 +200,10 @@ void DrawScrapPickups() {
             );
         }
 
-        DrawScrapShard(scrap->position, size, scrap->rotation, alpha, scrap->amount);
+        if (offcuts.id) {
+            DrawCenteredSprite(offcuts, scrap->position, size * 2.2f, scrap->rotation, Fade(WHITE, alpha));
+        } else {
+            DrawScrapShard(scrap->position, size, scrap->rotation, alpha, scrap->amount);
+        }
     }
 }

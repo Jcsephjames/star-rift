@@ -5,26 +5,7 @@
 #include <raylib.h>
 #include "asteroids.hpp"
 
-#define MAX_PARTICLES 128
-#define MAX_IMPACT_FLASHES 32
-
-struct Particle {
-    bool active;
-    Vector2 position;
-    Vector2 velocity;
-    float lifetime;
-    float maxLifetime;
-    float radius;
-    Color color;
-};
-
-struct ImpactFlash {
-    bool active;
-    Vector2 position;
-    float lifetime;
-    float maxLifetime;
-    float radius;
-};
+enum class ImpactMaterial { Metal, Rock };
 
 void InitEffects();
 void UpdateEffects(float deltaTime);
@@ -34,9 +15,11 @@ void TriggerScreenShake(float intensity, float duration);
 void TriggerPlayerHitShake(float damage);
 Camera2D GetShakeCamera();
 
-void SpawnExplosion(Vector2 position, AsteroidSize size, bool playSfx = true);
+void SpawnExplosion(Vector2 position, AsteroidSize size, bool playSfx = true,
+                    ImpactMaterial material = ImpactMaterial::Rock);
 void SpawnShipExplosion(Vector2 position);
-void SpawnLaserImpact(Vector2 position);
+void SpawnBombDetonation(Vector2 position, float blastRadius);
+void SpawnLaserImpact(Vector2 position, Vector2 incoming = {}, ImpactMaterial material = ImpactMaterial::Metal);
 
 #define MAX_FLOATING_TEXTS 12
 

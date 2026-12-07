@@ -51,12 +51,12 @@ bool Contact(Vector2 position) {
     if (enemiesOn) for (const auto& enemy : enemies)
         if (enemy.active && Within(position, enemy.position, triggerRadius + enemy.radius)) return true;
     if (asteroidsOn) for (const auto& asteroid : asteroids)
-        if (asteroid.active && Within(position, asteroid.position, triggerRadius + asteroid.radius)) return true;
+        if (asteroid.active && AsteroidOverlapsCircle(asteroid, position, triggerRadius)) return true;
     return false;
 }
 
 void Detonate(Vector2 position) {
-    SpawnExplosion(position, LARGE);
+    SpawnBombDetonation(position, blastRadius);
     SpawnFloatingText(position, "BLAST!", gold);
     LogPlaytestEvent("bomb_detonated");
     const float playerDamage = GetEffectiveBlastDamageTaken(
@@ -71,7 +71,7 @@ void Detonate(Vector2 position) {
     std::vector<std::pair<int, float>> rocks;
     if (asteroidsOn) for (int i = 0; i < MAX_ASTEROIDS; ++i) {
         const auto& rock = asteroids[i];
-        if (!rock.active) continue;
+        if (!rock.active || !AsteroidOverlapsCircle(rock, position, blastRadius)) continue;
         const float coverage = BlastCoverage(position, rock.position, rock.radius);
         if (coverage > 0.0f) rocks.emplace_back(i, coverage <= 0.5f ? outgoingDamage * 0.5f : outgoingDamage);
     }
@@ -139,11 +139,17 @@ void UpdateBombs(float deltaTime) {
 }
 
 void DrawBombs() {
+    const Texture2D pickupSprite = StyledBombPickupTexture();
     for (const auto& pickup : pickups) {
         const Vector2 position = pickup.position;
         const float alpha = std::min(pickup.remaining / pickupFadeTime, 1.0f);
         constexpr float size = 8.0f;
         const float pulse = 0.75f + 0.25f * sinf(float(GetTime()) * 5.0f + position.x * 0.03f);
+        if (pickupSprite.id) {
+            const float bob = (pulse - 0.75f) * 6.0f;
+            DrawCenteredSprite(pickupSprite, {position.x, position.y + bob}, 24.0f, 0.0f, Fade(WHITE, alpha));
+            continue;
+        }
         const Vector2 corners[] = {{position.x, position.y - size}, {position.x + size, position.y},
                                    {position.x, position.y + size}, {position.x - size, position.y}};
         for (int i = 0; i < 4; ++i)
@@ -166,10 +172,13 @@ void DrawBombs() {
             previous = next;
         }
         if (sprite.id) {
-            constexpr float spriteWidth = 18.0f, spriteHeight = 9.0f;
-            DrawTexturePro(sprite, {0, 0, float(sprite.width), float(sprite.height)},
-                           {bomb.position.x, bomb.position.y, spriteWidth, spriteHeight},
-                           {spriteWidth / 2, spriteHeight / 2}, 0, WHITE);
+            if (shipStyle == ShipStyle::Steampunk) {
+                const float blink = sinf(bomb.age * (9.0f + 18.0f * progress));
+                const Color light = ColorLerp(WHITE, {255, 133, 100, 255}, blink > 0.3f ? progress : 0.0f);
+                DrawCenteredSprite(sprite, bomb.position, 22.0f, 0.0f, light);
+            } else {
+                DrawCenteredSprite(sprite, bomb.position, 18.0f, 0.0f, WHITE);
+            }
         } else {
             DrawPoly(bomb.position, 6, triggerRadius, 30, tint);
         }

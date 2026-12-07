@@ -5,16 +5,17 @@
 #include "audio.hpp"
 #include "player.hpp"
 #include "runModifiers.hpp"
+#include "textures.hpp"
 #include <raymath.h>
 #include <cmath>
 
 static HealthPickup pickups[MAX_PICKUPS] = { 0 };
 
-static Color PickupColor(float healthValue) {
-    if (healthValue >= 50.0f) return (Color){ 255, 215, 80, 255 };
-    if (healthValue >= 15.0f) return (Color){ 180, 80, 255, 255 };
-    if (healthValue >= 10.0f) return (Color){ 80, 180, 255, 255 };
-    return (Color){ 80, 255, 140, 255 };
+static RepairTier PickupTier(float healthValue) {
+    if (healthValue >= 50.0f) return RepairTier::Gold;
+    if (healthValue >= 15.0f) return RepairTier::Purple;
+    if (healthValue >= 10.0f) return RepairTier::Blue;
+    return RepairTier::Green;
 }
 
 static void ResetPickupSparks(HealthPickup* pickup) {
@@ -118,11 +119,16 @@ void UpdatePickups(float deltaTime) {
 }
 
 void DrawPickups() {
+    constexpr Color colors[] = {
+        {80, 255, 140, 255}, {80, 180, 255, 255}, {180, 80, 255, 255}, {255, 215, 80, 255}
+    };
     for (int i = 0; i < MAX_PICKUPS; i++) {
         HealthPickup* pickup = &pickups[i];
         if (!pickup->active) continue;
 
-        Color color = PickupColor(pickup->healthValue);
+        const RepairTier tier = PickupTier(pickup->healthValue);
+        const Color color = colors[static_cast<int>(tier)];
+        const Texture2D canister = StyledRepairTexture(tier);
         float alpha = fminf(pickup->lifetime / 2.0f, 1.0f);
         float size = 7.0f + fminf(pickup->healthValue * 0.05f, 6.0f);
         Vector2 center = pickup->position;
@@ -132,11 +138,21 @@ void DrawPickups() {
             if (!spark->active) continue;
 
             float sparkAlpha = (spark->lifetime / spark->maxLifetime) * alpha;
+            if (canister.id) {
+                DrawRectangle(int(spark->position.x), int(spark->position.y), 2, 2, Fade(color, sparkAlpha * 0.65f));
+                continue;
+            }
             DrawCircleV(
                 spark->position,
                 2.4f + spark->lifetime * 3.0f,
                 Fade(color, sparkAlpha * 0.75f)
             );
+        }
+
+        if (canister.id) {
+            const float bob = 1.25f * sinf(float(GetTime()) * 4.0f + center.x * 0.04f);
+            DrawCenteredSprite(canister, {center.x, center.y + bob}, 12.0f + size, 0.0f, Fade(WHITE, alpha));
+            continue;
         }
 
         Vector2 points[4] = {

@@ -21,10 +21,16 @@ extern Texture2D selection;
 
 
 enum class ShipStyle { Steampunk, Retro, Classic };
+enum class RepairTier { Green, Blue, Purple, Gold, Count };
 extern ShipStyle shipStyle;
 Texture2D StyledShipTexture(Texture2D base);
 Texture2D StyledBombTexture();
+Texture2D StyledBombPickupTexture();
+Texture2D StyledScrapTexture();
+Texture2D StyledRepairTexture(RepairTier tier);
+Texture2D StyledTitleTexture();
 Texture2D StyledDraftCardTexture(int upgradeId);
+void DrawCenteredSprite(Texture2D texture, Vector2 position, float extent, float rotation, Color tint);
 
 extern Texture2D playerBoltTexture;
 extern Texture2D enemyBoltTexture;

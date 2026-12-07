@@ -1,5 +1,7 @@
 #include <stdio.h>
+#include <algorithm>
 #include "textures.hpp"
+#include "asteroids.hpp"
 #include "cardDraft.hpp"
 
 // global textures
@@ -23,6 +25,8 @@ Texture2D playerBoltTexture;
 Texture2D enemyBoltTexture;
 ShipStyle shipStyle = ShipStyle::Steampunk;
 static Texture2D retroBomb, classicBomb;
+static Texture2D steampunkBomb, steampunkBombPickup, steampunkScrap, steampunkTitle;
+static Texture2D repairCanisters[static_cast<int>(RepairTier::Count)];
 
 static struct DraftTexturePair {
     int upgradeId;
@@ -95,9 +99,63 @@ Texture2D StyledDraftCardTexture(int upgradeId) {
 }
 
 Texture2D StyledBombTexture() {
+    if (shipStyle == ShipStyle::Steampunk && steampunkBomb.id) return steampunkBomb;
     const bool retro = shipStyle != ShipStyle::Classic;
     const auto preferred = retro ? retroBomb : classicBomb;
     return preferred.id ? preferred : (retro ? classicBomb : retroBomb);
+}
+
+Texture2D StyledBombPickupTexture() {
+    return shipStyle == ShipStyle::Steampunk ? steampunkBombPickup : Texture2D{};
+}
+
+Texture2D StyledScrapTexture() {
+    return shipStyle == ShipStyle::Steampunk ? steampunkScrap : Texture2D{};
+}
+
+Texture2D StyledRepairTexture(RepairTier tier) {
+    const int index = static_cast<int>(tier);
+    if (shipStyle != ShipStyle::Steampunk || index < 0 || index >= static_cast<int>(RepairTier::Count)) return {};
+    return repairCanisters[index];
+}
+
+Texture2D StyledTitleTexture() {
+    return shipStyle == ShipStyle::Steampunk && steampunkTitle.id ? steampunkTitle : starRift;
+}
+
+void DrawCenteredSprite(Texture2D texture, Vector2 position, float extent, float rotation, Color tint) {
+    if (!texture.id) return;
+    const float scale = extent / std::max(texture.width, texture.height);
+    const Rectangle source = {0, 0, float(texture.width), float(texture.height)};
+    const Rectangle dest = {position.x, position.y, source.width * scale, source.height * scale};
+    DrawTexturePro(texture, source, dest, {dest.width * 0.5f, dest.height * 0.5f}, rotation, tint);
+}
+
+static void LoadRepairCanisters() {
+    Image green = LoadImage("texture/steampunk/repair-canister.png");
+    if (!green.data) return;
+    ImageFormat(&green, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+    repairCanisters[static_cast<int>(RepairTier::Green)] = LoadTextureFromImage(green);
+
+    constexpr Color hues[] = {{61, 163, 255, 255}, {169, 70, 255, 255}, {255, 185, 33, 255}};
+    for (int i = 0; i < 3; ++i) {
+        Image image = ImageCopy(green);
+        if (!image.data) continue;
+        auto* pixels = static_cast<Color*>(image.data);
+        for (int pixel = 0; pixel < image.width * image.height; ++pixel) {
+            Color& color = pixels[pixel];
+            if (color.a == 0 || color.g <= std::max(color.r, color.b) + 9) continue;
+            // Tint the green coolant while keeping the copper and iron casing intact.
+            const int neutral = std::min(color.r, color.b);
+            const int chroma = color.g - neutral;
+            color.r = neutral + chroma * hues[i].r / 255;
+            color.g = neutral + chroma * hues[i].g / 255;
+            color.b = neutral + chroma * hues[i].b / 255;
+        }
+        repairCanisters[i + 1] = LoadTextureFromImage(image);
+        UnloadImage(image);
+    }
+    UnloadImage(green);
 }
 
 static struct ShipTexturePair {
@@ -150,9 +208,15 @@ void LoadAllTextures() {
         entry.steampunk = LoadTexture(entry.steampunkPath);
     }
     furnaceExposed = LoadTexture("texture/steampunk/furnace-exposed.png");
+    LoadAsteroidTextures();
 
     retroBomb = LoadTexture("texture/retro/bomb.png");
     classicBomb = LoadTexture("texture/bomb-classic.png");
+    steampunkBomb = LoadTexture("texture/steampunk/bomb.png");
+    steampunkBombPickup = LoadTexture("texture/steampunk/bomb-pickup.png");
+    steampunkScrap = LoadTexture("texture/steampunk/scrap.png");
+    steampunkTitle = LoadTexture("texture/steampunk/star-rift-logo.png");
+    LoadRepairCanisters();
     if (retroBomb.id) SetTextureFilter(retroBomb, TEXTURE_FILTER_POINT);
     if (classicBomb.id) SetTextureFilter(classicBomb, TEXTURE_FILTER_BILINEAR);
     playerBoltTexture = LoadTexture("texture/laser-player.png");
@@ -182,6 +246,15 @@ void LoadAllTextures() {
 }
 
 void UnloadAllTextures() {
+    UnloadAsteroidTextures();
+    for (Texture2D& texture : repairCanisters) {
+        if (texture.id) UnloadTexture(texture);
+        texture = {};
+    }
+    for (Texture2D* texture : {&steampunkBomb, &steampunkBombPickup, &steampunkScrap, &steampunkTitle}) {
+        if (texture->id) UnloadTexture(*texture);
+        *texture = {};
+    }
     for (auto& entry : draftTextures) {
         if (entry.retro.id) UnloadTexture(entry.retro);
         if (entry.classic.id) UnloadTexture(entry.classic);

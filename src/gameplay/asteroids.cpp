@@ -2,6 +2,9 @@
 #include "asteroids.hpp"
 #include <raylib.h>
 #include <raymath.h>
+#include <algorithm>
+#include <array>
+#include <iterator>
 #include <vector>
 #include "globals.hpp"
 #include "bombs.hpp"
@@ -14,9 +17,142 @@
 #include "runModifiers.hpp"
 #include "difficulty.hpp"
 #include "game.hpp"
+#include "textures.hpp"
 
 Asteroid asteroids[MAX_ASTEROIDS] = { 0 };
 static int asteroidsCleared = 0;
+
+namespace {
+// Simplified opaque outlines, in source pixels relative to each sprite's center.
+constexpr Vector2 smallOutline[] = {
+    {-16, 2}, {-14, -1}, {-12, -1}, {-12, -6}, {-10, -6}, {-5, -11},
+    {0, -11}, {4, -17}, {9, -17}, {10, -7}, {16, -3}, {16, 2},
+    {12, 8}, {10, 8}, {10, 11}, {4, 13}, {3, 15}, {-1, 15},
+    {-2, 17}, {-8, 16}, {-8, 11}, {-14, 9}
+};
+constexpr Vector2 mediumOutline[] = {
+    {-34, -3}, {-27, -12}, {-24, -12}, {-22, -18}, {-14, -20}, {-10, -28},
+    {2, -34}, {9, -33}, {13, -23}, {24, -23}, {34, -12}, {30, 4},
+    {16, 1}, {10, 4}, {7, 17}, {15, 19}, {18, 26}, {4, 31}, {3, 34},
+    {-4, 34}, {-12, 26}, {-20, 28}, {-25, 23}, {-25, 19}, {-30, 16},
+    {-28, 7}, {-34, 3}
+};
+constexpr Vector2 largeOutline[] = {
+    {-71, 2}, {-49, -34}, {-26, -41}, {-23, -50}, {-2, -65}, {14, -60},
+    {30, -63}, {35, -39}, {51, -30}, {64, -31}, {64, -21}, {71, -17},
+    {68, 12}, {58, 24}, {58, 37}, {37, 51}, {24, 51}, {0, 69}, {-26, 69},
+    {-38, 55}, {-58, 48}, {-58, 38}, {-71, 18}
+};
+
+struct AsteroidArt {
+    AsteroidSize size;
+    const char* path;
+    const Vector2* outline;
+    int pointCount;
+    float spriteRadius;
+    Texture2D texture{};
+};
+
+AsteroidArt fracturedArt[] = {
+    {SMALL, "texture/steampunk/asteroid-small.png", smallOutline, std::size(smallOutline), 19.25f},
+    {MEDIUM, "texture/steampunk/asteroid-medium.png", mediumOutline, std::size(mediumOutline), 36.1f},
+    {LARGE, "texture/steampunk/asteroid-large.png", largeOutline, std::size(largeOutline), 75.3f}
+};
+
+using WorldOutline = std::array<Vector2, std::max({
+    std::size(smallOutline), std::size(mediumOutline), std::size(largeOutline)
+})>;
+
+const AsteroidArt* GetAsteroidArt(AsteroidSize size) {
+    if (shipStyle != ShipStyle::Steampunk) return nullptr;
+    for (const AsteroidArt& art : fracturedArt) {
+        if (art.size == size && art.texture.id) return &art;
+    }
+    return nullptr;
+}
+
+float ArtScale(const Asteroid& asteroid, const AsteroidArt& art) {
+    return asteroid.radius / art.spriteRadius;
+}
+
+WorldOutline GetWorldOutline(const Asteroid& asteroid, const AsteroidArt& art) {
+    WorldOutline points{};
+    const float rotation = asteroid.rotation * DEG2RAD;
+    const float scale = ArtScale(asteroid, art);
+    for (int i = 0; i < art.pointCount; ++i) {
+        Vector2 offset = Vector2Rotate(art.outline[i], rotation);
+        points[i] = Vector2Add(asteroid.position, Vector2Scale(offset, scale));
+    }
+    return points;
+}
+
+bool AsteroidContainsPoint(const Asteroid& asteroid, Vector2 point) {
+    if (!CheckCollisionPointCircle(point, asteroid.position, asteroid.radius)) return false;
+    const AsteroidArt* art = GetAsteroidArt(asteroid.size);
+    if (!art) return true;
+    const Vector2 offset = Vector2Rotate(Vector2Subtract(point, asteroid.position), -asteroid.rotation * DEG2RAD);
+    const Vector2 local = Vector2Scale(offset, 1.0f / ArtScale(asteroid, *art));
+    return CheckCollisionPointPoly(local, art->outline, art->pointCount);
+}
+
+bool AsteroidsOverlap(const Asteroid& first, const Asteroid& second) {
+    if (!CheckCollisionCircles(first.position, first.radius, second.position, second.radius)) return false;
+    const AsteroidArt* firstArt = GetAsteroidArt(first.size);
+    const AsteroidArt* secondArt = GetAsteroidArt(second.size);
+    if (!firstArt) return AsteroidOverlapsCircle(second, first.position, first.radius);
+    if (!secondArt) return AsteroidOverlapsCircle(first, second.position, second.radius);
+
+    const WorldOutline a = GetWorldOutline(first, *firstArt);
+    const WorldOutline b = GetWorldOutline(second, *secondArt);
+    if (CheckCollisionPointPoly(a[0], b.data(), secondArt->pointCount) ||
+        CheckCollisionPointPoly(b[0], a.data(), firstArt->pointCount)) return true;
+
+    for (int i = 0; i < firstArt->pointCount; ++i) {
+        const Vector2 nextA = a[(i + 1) % firstArt->pointCount];
+        for (int j = 0; j < secondArt->pointCount; ++j) {
+            const Vector2 nextB = b[(j + 1) % secondArt->pointCount];
+            if (CheckCollisionLines(a[i], nextA, b[j], nextB, nullptr)) return true;
+        }
+    }
+    return false;
+}
+} // namespace
+
+void LoadAsteroidTextures() {
+    for (AsteroidArt& art : fracturedArt) {
+        art.texture = LoadTexture(art.path);
+        if (art.texture.id) SetTextureFilter(art.texture, TEXTURE_FILTER_POINT);
+    }
+}
+
+void UnloadAsteroidTextures() {
+    for (AsteroidArt& art : fracturedArt) {
+        if (art.texture.id) UnloadTexture(art.texture);
+        art.texture = {};
+    }
+}
+
+bool AsteroidOverlapsCircle(const Asteroid& asteroid, Vector2 center, float radius) {
+    if (!CheckCollisionCircles(asteroid.position, asteroid.radius, center, radius)) return false;
+    const AsteroidArt* art = GetAsteroidArt(asteroid.size);
+    if (!art) return true;
+
+    const float scale = ArtScale(asteroid, *art);
+    const Vector2 offset = Vector2Rotate(Vector2Subtract(center, asteroid.position), -asteroid.rotation * DEG2RAD);
+    const Vector2 local = Vector2Scale(offset, 1.0f / scale);
+    if (CheckCollisionPointPoly(local, art->outline, art->pointCount)) return true;
+
+    const float localRadiusSquared = (radius * radius) / (scale * scale);
+    for (int i = 0; i < art->pointCount; ++i) {
+        const Vector2 start = art->outline[i];
+        const Vector2 edge = Vector2Subtract(art->outline[(i + 1) % art->pointCount], start);
+        const float t = std::clamp(Vector2DotProduct(Vector2Subtract(local, start), edge) /
+            Vector2LengthSqr(edge), 0.0f, 1.0f);
+        const Vector2 nearest = Vector2Add(start, Vector2Scale(edge, t));
+        if (Vector2DistanceSqr(local, nearest) <= localRadiusSquared) return true;
+    }
+    return false;
+}
 
 extern Player player;
 extern std::vector<Laser*> activeLasers;
@@ -209,7 +345,7 @@ static void DamageAsteroidFromShip(int index, float damage, const char* cause = 
     LogPlaytestEvent("target_hit", cause, RockSize(asteroid.size), damage);
     asteroid.health -= damage;
     asteroid.hitFlashTimer = 0.15f;
-    SpawnLaserImpact(asteroid.position);
+    SpawnLaserImpact(asteroid.position, {}, ImpactMaterial::Rock);
 
     if (asteroid.health <= 0.0f) {
         DestroyAsteroidAt(index, cause);
@@ -282,30 +418,40 @@ void AsteroidUpdate(Asteroid* asteroid, float deltaTime){
 void AsteroidDraw(Asteroid asteroid) {
     if (!asteroid.active) return;
 
-    float speed = Vector2Length(asteroid.velocity);
-    float lineThickness = 1.0f + (asteroid.size + 1) * 1.5f * (speed < 120 ? 1.5f : 1.0f);
-
-    int sides = 6;
-    float radius = asteroid.radius;
-    Color color;
-
-    switch (asteroid.size) {
-        case SMALL: color = GRAY; break;
-        case MEDIUM: color = DARKGRAY; break;
-        case LARGE: color = LIGHTGRAY; break;
-    }
-
-    if (asteroid.hitFlashTimer > 0.0f) {
-        float flashStrength = asteroid.hitFlashTimer / 0.15f;
-        color = Fade(WHITE, 0.35f + flashStrength * 0.65f);
-    }
-
-    DrawPoly(asteroid.position, sides, radius, asteroid.rotation, Fade(color, 0.3f));
-    for (int i = 0; i < lineThickness; i++) {
-        DrawPolyLines(asteroid.position, sides, radius + i, asteroid.rotation, color);
+    const AsteroidArt* art = GetAsteroidArt(asteroid.size);
+    if (art) {
+        const float scale = ArtScale(asteroid, *art);
+        const Rectangle src = {0.0f, 0.0f, float(art->texture.width), float(art->texture.height)};
+        const Rectangle dst = {asteroid.position.x, asteroid.position.y, src.width * scale, src.height * scale};
+        const Vector2 origin = {dst.width * 0.5f, dst.height * 0.5f};
+        DrawTexturePro(art->texture, src, dst, origin, asteroid.rotation, WHITE);
+        if (asteroid.hitFlashTimer > 0.0f) {
+            BeginBlendMode(BLEND_ADDITIVE);
+            DrawTexturePro(art->texture, src, dst, origin, asteroid.rotation, Fade(WHITE, asteroid.hitFlashTimer / 0.15f));
+            EndBlendMode();
+        }
+    } else {
+        const float speed = Vector2Length(asteroid.velocity);
+        const float thickness = 1.0f + (asteroid.size + 1) * 1.5f * (speed < 120 ? 1.5f : 1.0f);
+        Color color = asteroid.size == SMALL ? GRAY : (asteroid.size == MEDIUM ? DARKGRAY : LIGHTGRAY);
+        if (asteroid.hitFlashTimer > 0.0f) {
+            color = Fade(WHITE, 0.35f + (asteroid.hitFlashTimer / 0.15f) * 0.65f);
+        }
+        DrawPoly(asteroid.position, 6, asteroid.radius, asteroid.rotation, Fade(color, 0.3f));
+        for (int i = 0; i < thickness; ++i) {
+            DrawPolyLines(asteroid.position, 6, asteroid.radius + i, asteroid.rotation, color);
+        }
     }
 
     if (debugging) {
+        if (art) {
+            const WorldOutline points = GetWorldOutline(asteroid, *art);
+            for (int i = 0; i < art->pointCount; ++i) {
+                DrawLineV(points[i], points[(i + 1) % art->pointCount], LIME);
+            }
+        } else {
+            DrawCircleLinesV(asteroid.position, asteroid.radius, LIME);
+        }
         DrawText(TextFormat("Rotation: %.2f", asteroid.rotation), asteroid.position.x - 20, asteroid.position.y - 20, 10, WHITE);
     }
 }
@@ -374,13 +520,12 @@ void CheckLaserAsteroidCollisions() {
             Asteroid& asteroid = asteroids[j];
             if (!asteroid.active) continue;
 
-            float radius = asteroid.radius;
-            if (CheckCollisionPointCircle(laser->position, asteroid.position, radius)) {
+            if (AsteroidContainsPoint(asteroid, laser->position)) {
                 const char* cause = laser->fromEnemy ? "enemy_laser" : "laser";
                 LogPlaytestEvent("target_hit", cause, RockSize(asteroid.size), laser->damage);
                 asteroid.health -= laser->damage;
                 asteroid.hitFlashTimer = 0.15f;
-                SpawnLaserImpact(laser->position);
+                SpawnLaserImpact(laser->position, laser->direction, ImpactMaterial::Rock);
 
                 if (asteroid.health <= 0) {
                     DestroyAsteroidAt(j, cause);
@@ -416,11 +561,7 @@ void CheckAsteroidAsteroidCollisions() {
             if (!a2.active) continue;
             if (a1.age < 0.5f || a2.age < 0.5f) continue;
 
-            float r1 = a1.radius;
-            float r2 = a2.radius;
-            float distance = Vector2Distance(a1.position, a2.position);
-
-            if (distance < r1 + r2) {
+            if (AsteroidsOverlap(a1, a2)) {
                 // Calculate relative velocity magnitude
                 Vector2 relVel = Vector2Subtract(a1.velocity, a2.velocity);
                 float impactEnergy = Vector2Length(relVel);
@@ -476,11 +617,7 @@ void CheckAsteroidPlayerCollisions(float deltaTime) {
         Asteroid& asteroid = asteroids[i];
         if (!asteroid.active) continue;
 
-        float radius = asteroid.radius;
-        float totalRadius = radius + player.radius;
-        float distance = Vector2Distance(asteroid.position, player.position);
-
-        if (distance < totalRadius) {
+        if (AsteroidOverlapsCircle(asteroid, player.position, player.radius)) {
             Vector2 collisionNormal = Vector2Normalize(Vector2Subtract(player.position, asteroid.position));
             float asteroidSpeed = Vector2Length(asteroid.velocity);
             float playerSpeed = Vector2Length(player.velocity);
@@ -520,15 +657,13 @@ void CheckAsteroidEnemyCollisions(float deltaTime) {
         Asteroid& asteroid = asteroids[i];
         if (!asteroid.active) continue;
 
-        float asteroidRadius = asteroid.radius;
         float asteroidSpeed = Vector2Length(asteroid.velocity);
 
         for (int j = 0; j < MAX_ENEMIES; j++) {
             Enemy& enemy = enemies[j];
             if (!enemy.active) continue;
 
-            float totalRadius = asteroidRadius + enemy.radius;
-            if (Vector2Distance(asteroid.position, enemy.position) >= totalRadius) continue;
+            if (!AsteroidOverlapsCircle(asteroid, enemy.position, enemy.radius)) continue;
 
             Vector2 collisionNormal = Vector2Normalize(Vector2Subtract(enemy.position, asteroid.position));
             asteroid.velocity = Vector2Add(asteroid.velocity, Vector2Scale(collisionNormal, -asteroidSpeed * 0.08f));

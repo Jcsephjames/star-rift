@@ -40,6 +40,8 @@ int GetAsteroidsCleared();
 void CheckAsteroidsVictory();
 
 void InitAsteroids();
+void LoadAsteroidTextures();
+void UnloadAsteroidTextures();
 void SpawnAsteroidFromEdge();
 
 void AsteroidUpdate(Asteroid* asteroid, float deltaTime);
@@ -48,6 +50,7 @@ void AddAsteroid(Vector2 position, Vector2 velocity, AsteroidSize size);
 int AddAsteroidAt(Vector2 position, Vector2 velocity, AsteroidSize size, float rotationSpeed);
 
 void AsteroidSpawnTimer(float deltaTime);
+bool AsteroidOverlapsCircle(const Asteroid& asteroid, Vector2 center, float radius);
 
 void CheckLaserAsteroidCollisions();
 void CheckAsteroidAsteroidCollisions();
