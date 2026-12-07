@@ -13,6 +13,7 @@ Texture2D shlasher;
 Texture2D tieBomber;
 Texture2D shiptwo;
 Texture2D deathStar;
+Texture2D furnaceExposed;
 
 Texture2D starRift;
 Texture2D collections;
@@ -20,7 +21,7 @@ Texture2D settings;
 Texture2D selection;
 Texture2D playerBoltTexture;
 Texture2D enemyBoltTexture;
-ShipStyle shipStyle = ShipStyle::Retro;
+ShipStyle shipStyle = ShipStyle::Steampunk;
 static Texture2D retroBomb, classicBomb;
 
 static struct DraftTexturePair {
@@ -78,7 +79,7 @@ static struct DraftTexturePair {
 Texture2D StyledDraftCardTexture(int upgradeId) {
     for (auto& entry : draftTextures) {
         if (entry.upgradeId == upgradeId) {
-            const bool retro = shipStyle == ShipStyle::Retro;
+            const bool retro = shipStyle != ShipStyle::Classic;
             auto& texture = retro ? entry.retro : entry.classic;
             if (!texture.id) {
                 const char* path = retro ? entry.retroPath : entry.classicPath;
@@ -94,7 +95,7 @@ Texture2D StyledDraftCardTexture(int upgradeId) {
 }
 
 Texture2D StyledBombTexture() {
-    const bool retro = shipStyle == ShipStyle::Retro;
+    const bool retro = shipStyle != ShipStyle::Classic;
     const auto preferred = retro ? retroBomb : classicBomb;
     return preferred.id ? preferred : (retro ? classicBomb : retroBomb);
 }
@@ -103,26 +104,29 @@ static struct ShipTexturePair {
     Texture2D* base;
     const char* retroPath;
     const char* classicPath;
+    const char* steampunkPath;
     Texture2D alternative;
+    Texture2D steampunk;
     bool baseIsRetro;
 } fleet[] = {
-    {&xWing, nullptr, "texture/xWing-classic.png", {}, true},
-    {&yWing, "texture/retro/YWing.png", nullptr, {}, false},
-    {&tieFighter, "texture/retro/tieFighter.png", nullptr, {}, false},
-    {&tieBomber, "texture/retro/TIE Bomber.png", nullptr, {}, false},
-    {&starWarsFighterOne, "texture/retro/starFighterShipOne.png", nullptr, {}, false},
-    {&shiptwo, "texture/retro/SHIPTWO.png", nullptr, {}, false},
-    {&deathFighter, "texture/retro/DarthFighter.png", nullptr, {}, false},
-    {&shlasher, "texture/retro/Shlasher.png", nullptr, {}, false},
-    {&falcon, "texture/retro/falcon.png", nullptr, {}, false},
-    {&deathStar, nullptr, "texture/deathStar-classic.png", {}, true},
+    {&xWing, nullptr, "texture/xWing-classic.png", "texture/steampunk/cinder-kestrel.png", {}, {}, true},
+    {&yWing, "texture/retro/YWing.png", nullptr, "texture/steampunk/boiler-lance.png", {}, {}, false},
+    {&tieFighter, "texture/retro/tieFighter.png", nullptr, "texture/steampunk/soot-moth.png", {}, {}, false},
+    {&tieBomber, "texture/retro/TIE Bomber.png", nullptr, "texture/steampunk/cinder-hauler.png", {}, {}, false},
+    {&starWarsFighterOne, "texture/retro/starFighterShipOne.png", nullptr, "texture/steampunk/star-fighter.png", {}, {}, false},
+    {&shiptwo, "texture/retro/SHIPTWO.png", nullptr, "texture/steampunk/quick-draft.png", {}, {}, false},
+    {&deathFighter, "texture/retro/DarthFighter.png", nullptr, "texture/steampunk/black-draft.png", {}, {}, false},
+    {&shlasher, "texture/retro/Shlasher.png", nullptr, "texture/steampunk/rivet-sickle.png", {}, {}, false},
+    {&falcon, "texture/retro/falcon.png", nullptr, "texture/steampunk/iron-caravan.png", {}, {}, false},
+    {&deathStar, nullptr, "texture/deathStar-classic.png", "texture/steampunk/furnace-closed.png", {}, {}, true},
 };
 
 Texture2D StyledShipTexture(Texture2D base) {
     if (!base.id) return base;
     for (const auto& entry : fleet) {
         if (entry.base->id != base.id) continue;
-        const bool wantRetro = shipStyle == ShipStyle::Retro;
+        if (shipStyle == ShipStyle::Steampunk && entry.steampunk.id) return entry.steampunk;
+        const bool wantRetro = shipStyle != ShipStyle::Classic;
         if (wantRetro != entry.baseIsRetro && entry.alternative.id) return entry.alternative;
         break;
     }
@@ -143,7 +147,9 @@ void LoadAllTextures() {
 
     for (auto& entry : fleet) {
         entry.alternative = LoadTexture(entry.baseIsRetro ? entry.classicPath : entry.retroPath);
+        entry.steampunk = LoadTexture(entry.steampunkPath);
     }
+    furnaceExposed = LoadTexture("texture/steampunk/furnace-exposed.png");
 
     retroBomb = LoadTexture("texture/retro/bomb.png");
     classicBomb = LoadTexture("texture/bomb-classic.png");
@@ -185,8 +191,12 @@ void UnloadAllTextures() {
 
     for (auto& entry : fleet) {
         if (entry.alternative.id) UnloadTexture(entry.alternative);
+        if (entry.steampunk.id) UnloadTexture(entry.steampunk);
         entry.alternative = {};
+        entry.steampunk = {};
     }
+    if (furnaceExposed.id) UnloadTexture(furnaceExposed);
+    furnaceExposed = {};
     UnloadTexture(falcon);
     UnloadTexture(xWing);
     UnloadTexture(yWing);

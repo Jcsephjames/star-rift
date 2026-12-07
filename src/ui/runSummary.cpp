@@ -281,7 +281,7 @@ void DrawRunSummary() {
             : "Victory!";
         DrawArcadeText(victoryMsg, panelX + panelWidth / 2 - ArcadeWidth(victoryMsg, 14) / 2,
                  (int)panelY + 52, 14, (Color){ 180, 230, 200, 255 });
-        const char* endlessPrompt = "Waves continue past the Death Star — how far can you go?";
+        const char* endlessPrompt = "Waves continue past the Furnace — how far can you go?";
         DrawArcadeText(endlessPrompt, panelX + panelWidth / 2 - ArcadeWidth(endlessPrompt, 13) / 2,
                  (int)panelY + 72, 13, (Color){ 255, 210, 80, 255 });
     } else if (game.victory) {

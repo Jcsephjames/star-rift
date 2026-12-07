@@ -12,6 +12,7 @@ extern Texture2D shlasher;
 extern Texture2D tieBomber;
 extern Texture2D shiptwo;
 extern Texture2D deathStar;
+extern Texture2D furnaceExposed;
 
 extern Texture2D starRift;
 extern Texture2D collections;
@@ -19,7 +20,7 @@ extern Texture2D settings;
 extern Texture2D selection;
 
 
-enum class ShipStyle { Retro, Classic };
+enum class ShipStyle { Steampunk, Retro, Classic };
 extern ShipStyle shipStyle;
 Texture2D StyledShipTexture(Texture2D base);
 Texture2D StyledBombTexture();

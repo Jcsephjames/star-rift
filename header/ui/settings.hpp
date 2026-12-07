@@ -73,10 +73,14 @@ class Settings {
             if (left || right) {
                 switch (settingsSelection)
                 {
-                case 11:
-                    shipStyle = shipStyle == ShipStyle::Retro ? ShipStyle::Classic : ShipStyle::Retro;
+                case 11: {
+                    constexpr ShipStyle styles[] = {ShipStyle::Steampunk, ShipStyle::Retro, ShipStyle::Classic};
+                    constexpr int count = sizeof(styles) / sizeof(styles[0]);
+                    const int index = static_cast<int>(shipStyle);
+                    shipStyle = styles[(index + (left ? count - 1 : 1)) % count];
                     SaveGameData();
                     break;
+                }
                 // Debugging toggle
                 case 0:
                     if (left) {
@@ -208,7 +212,8 @@ class Settings {
             int y = 150;
             const int lineHeight = 30;
 
-            const char* style = shipStyle == ShipStyle::Retro ? "Style: Retro" : "Style: Classic";
+            const char* style = shipStyle == ShipStyle::Steampunk ? "Style: Steampunk" :
+                (shipStyle == ShipStyle::Retro ? "Style: Retro" : "Style: Classic");
             DrawArcadeText(style, (gameWidth - ArcadeWidth(style, 23)) / 2, y, 23,
                 settingsSelection == 11 ? GOLD : LIGHTGRAY);
             y += lineHeight + 8;
@@ -219,7 +224,7 @@ class Settings {
                 y += lineHeight;
 
                 const char* starshipText = TextFormat("Starship Type: %s", player.GetStarshipName(player.starshipType));
-                DrawText(starshipText, gameWidth/2 - MeasureText("Starship Type: Falcon", 20)/2, y, 20, starshipColor);
+                DrawText(starshipText, gameWidth/2 - MeasureText(starshipText, 20)/2, y, 20, starshipColor);
                 y += lineHeight;
             }
 

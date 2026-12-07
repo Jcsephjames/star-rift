@@ -44,18 +44,8 @@ class Player {
         void Draw(float gameWidth, float gameHeight);
 
         const char* GetStarshipName(int type) {
-            switch(type) {
-                case 0: return "X-Wing";
-                case 1: return "Y-Wing";
-                case 2: return "TIE Fighter";
-                case 3: return "TIE Bomber";
-                case 4: return "Star Fighter";
-                case 5: return "A-Wing";
-                case 6: return "Death Fighter";
-                case 7: return "Shlasher";
-                case 8: return "Falcon";
-                default: return "Unknown";
-            }
+            const Ship* selectedShip = GetShipForType(type);
+            return selectedShip ? selectedShip->name.c_str() : "Unknown";
         }
         void SetStarshipType(int type);
     

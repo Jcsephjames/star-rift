@@ -213,7 +213,7 @@ void Game::TriggerVictory(const char* message)
         strncpy(victoryMessage, message, sizeof(victoryMessage) - 1);
         victoryMessage[sizeof(victoryMessage) - 1] = '\0';
     } else {
-        strncpy(victoryMessage, "The Death Star has been destroyed!", sizeof(victoryMessage) - 1);
+        strncpy(victoryMessage, "The Furnace has been destroyed!", sizeof(victoryMessage) - 1);
         victoryMessage[sizeof(victoryMessage) - 1] = '\0';
     }
 

@@ -168,7 +168,7 @@ void RunHistoryScreen::DrawRiftDetails(int panelX, int panelY, int panelWidth, i
     y += lineHeight;
 
     if (entry->victory) {
-        DrawText("Result: VICTORY — Death Star destroyed", detailX, y, 14, (Color){ 120, 255, 160, 255 });
+        DrawText("Result: VICTORY — Furnace destroyed", detailX, y, 14, (Color){ 120, 255, 160, 255 });
         y += lineHeight;
     }
 

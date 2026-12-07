@@ -25,7 +25,7 @@ private:
 
     ShipStats* ships[MAX_SHIPS];
 
-    ShipStats* CreateShip(const char* name, Texture2D &texture, int shotPower, int shotCooldown, int speed, int boostMultiplier, int laserRange);
+    ShipStats* CreateShip(int type, int shotPower, int shotCooldown, int speed, int boostMultiplier);
 
 public:
     ShipSelection();

@@ -79,5 +79,6 @@ extern Ship ShipTwoShip;
 extern Ship DeathStarShip;
 
 void InitShips();
+const Ship* GetShipForType(int type);
 
 #endif // SHIP_HPP

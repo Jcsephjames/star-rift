@@ -61,6 +61,7 @@ int GetEnemyScrapDrop(EnemyTier tier) {
 }
 
 static const float TELEGRAPH_DURATION = 0.25f;
+static const float FURNACE_TELEGRAPH_DURATION = 0.65f;
 static const float REPOSITION_DURATION = 2.0f;
 static const float FIRING_RUN_DURATION = 3.5f;
 static const float PURSUE_DURATION = 3.0f;
@@ -1021,7 +1022,7 @@ static void UpdateBossStationAI(Enemy* enemy, float deltaTime, float distance, f
     if (enemy->telegraphTimer > 0.0f) return;
 
     if (distance < 920.0f && enemy->timeSinceLastShot >= enemy->ship.shotCooldown) {
-        enemy->telegraphTimer = 0.65f;
+        enemy->telegraphTimer = FURNACE_TELEGRAPH_DURATION;
         PlaySfx(SfxId::BOSS_CHARGE);
         enemy->pendingFireDirection = angleToPlayer;
     }
@@ -1064,10 +1065,10 @@ static void HandleEnemyDeath(Enemy& enemy, const char* cause, bool tailshotKill 
         SpawnExplosion(enemy.position, LARGE, false);
         SpawnFloatingText(
             { gameWidth / 2.0f, gameHeight * 0.32f },
-            "DEATH STAR DESTROYED!",
+            "FURNACE DESTROYED!",
             (Color){ 120, 255, 160, 255 }
         );
-        game.TriggerVictory("The Death Star has been destroyed!");
+        game.TriggerVictory("The Furnace has been destroyed!");
     } else {
         SpawnShipExplosion(enemy.position);
     }
@@ -1269,7 +1270,9 @@ static void DrawEnemyTelegraph(const Enemy& enemy) {
     if (enemy.playstyle == EnemyPlaystyle::FIRING_RUN) return;
     if (enemy.telegraphTimer <= 0.0f) return;
 
-    float progress = 1.0f - (enemy.telegraphTimer / TELEGRAPH_DURATION);
+    const float duration = enemy.playstyle == EnemyPlaystyle::BOSS_STATION
+        ? FURNACE_TELEGRAPH_DURATION : TELEGRAPH_DURATION;
+    float progress = 1.0f - (enemy.telegraphTimer / duration);
     Vector2 forward = EnemyForwardVector(enemy.pendingFireDirection);
     Vector2 muzzle = Vector2Add(enemy.position, Vector2Scale(forward, 18.0f));
     Vector2 end = Vector2Add(muzzle, Vector2Scale(forward, 70.0f + progress * 40.0f));
@@ -1520,7 +1523,12 @@ void EnemyDrawAll() {
         }
 
         Texture2D texture = StyledShipTexture(enemy.ship.texture);
-        float scale = enemy.ship.scale;
+        const bool useFurnaceArt = enemy.tier == EnemyTier::DEATH_STAR &&
+            shipStyle == ShipStyle::Steampunk && texture.id != enemy.ship.texture.id;
+        if (useFurnaceArt && enemy.telegraphTimer > 0.0f && furnaceExposed.id) {
+            texture = furnaceExposed;
+        }
+        const float scale = useFurnaceArt ? 1.0f : enemy.ship.scale;
         Rectangle sourceRec = { 0.0f, 0.0f, (float)texture.width, (float)texture.height };
         Rectangle destRec = {
             enemy.position.x,
@@ -1536,7 +1544,7 @@ void EnemyDrawAll() {
             tint = Fade(WHITE, 0.4f + flashStrength * 0.6f);
         }
 
-        DrawTexturePro(texture, sourceRec, destRec, origin, enemy.direction, tint);
+        DrawTexturePro(texture, sourceRec, destRec, origin, useFurnaceArt ? 0.0f : enemy.direction, tint);
 
         if (!IsBossTier(enemy.tier) && enemy.maxHealth > GRUNT_HEALTH + 0.5f) {
             const float healthRatio = fmaxf(0.0f, fminf(1.0f, enemy.health / enemy.maxHealth));

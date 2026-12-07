@@ -11,15 +11,16 @@
 #include "raylib.h"
 #include <cstdio>
 
-ShipStats* ShipSelection::CreateShip(const char* name, Texture2D &texture, int shotPower, int shotCooldown, int speed, int boostMultiplier, int laserRange) {
+ShipStats* ShipSelection::CreateShip(int type, int shotPower, int shotCooldown, int speed, int boostMultiplier) {
+    const Ship& model = *GetShipForType(type);
     ShipStats* ship = new ShipStats;
-    ship->name = name;
+    ship->name = model.name;
     ship->shotPower = shotPower;
     ship->shotCooldown = shotCooldown;
     ship->speed = speed;
     ship->boostMultiplier = boostMultiplier;
-    ship->laserRange = laserRange;
-    ship->image = texture;
+    ship->laserRange = (int)model.laserRange;
+    ship->image = model.texture;
     return ship;
 }
 
@@ -52,15 +53,15 @@ void ShipSelection::SetInitialShip(int index) {
 }
 
 void ShipSelection::InitShips() {
-    ships[0] = CreateShip("X-Wing", xWing, 6, 6, 6, 7, (int)XWingShip.laserRange);
-    ships[1] = CreateShip("Y-Wing", yWing, 7, 5, 5, 6, (int)YWingShip.laserRange);
-    ships[2] = CreateShip("TIE Fighter", tieFighter, 5, 8, 7, 8, (int)TieFighterShip.laserRange);
-    ships[3] = CreateShip("TIE Bomber", tieBomber, 8, 5, 4, 6, (int)TieBomberShip.laserRange);
-    ships[4] = CreateShip("Star Fighter", starWarsFighterOne, 8, 5, 5, 5, (int)StarWarsFighterOneShip.laserRange);
-    ships[5] = CreateShip("A-Wing", shiptwo, 5, 10, 7, 7, (int)ShipTwoShip.laserRange);
-    ships[6] = CreateShip("Death Fighter", deathFighter, 6, 9, 8, 9, (int)DeathFighterShip.laserRange);
-    ships[7] = CreateShip("Shlasher", shlasher, 6, 7, 6, 8, (int)ShlasherShip.laserRange);
-    ships[8] = CreateShip("Falcon", falcon, 10, 6, 4, 10, (int)FalconShip.laserRange);
+    ships[0] = CreateShip(0, 6, 6, 6, 7);
+    ships[1] = CreateShip(1, 7, 5, 5, 6);
+    ships[2] = CreateShip(2, 5, 8, 7, 8);
+    ships[3] = CreateShip(3, 8, 5, 4, 6);
+    ships[4] = CreateShip(4, 8, 5, 5, 5);
+    ships[5] = CreateShip(5, 5, 10, 7, 7);
+    ships[6] = CreateShip(6, 6, 9, 8, 9);
+    ships[7] = CreateShip(7, 6, 7, 6, 8);
+    ships[8] = CreateShip(8, 10, 6, 4, 10);
 }
 
 void ShipSelection::Update() {

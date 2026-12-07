@@ -78,7 +78,7 @@ static void MigrateShipLayoutV1() {
 }
 
 void LoadGameData() {
-    shipStyle = ShipStyle::Retro;
+    shipStyle = ShipStyle::Steampunk;
     InitDefaultUnlocks();
     InitRunHistory();
 
@@ -142,7 +142,9 @@ void LoadGameData() {
             } else if (strcmp(key, "musicVolume") == 0) {
                 musicVolume = (float)atof(value);
             } else if (strcmp(key, "shipStyle") == 0) {
-                shipStyle = strcmp(value, "classic") == 0 ? ShipStyle::Classic : ShipStyle::Retro;
+                if (strcmp(value, "classic") == 0) shipStyle = ShipStyle::Classic;
+                else if (strcmp(value, "retro-original") == 0) shipStyle = ShipStyle::Retro;
+                else shipStyle = ShipStyle::Steampunk;
             } else if (strcmp(key, "audioMuted") == 0) {
                 audioMuted = (strcmp(value, "1") == 0);
             } else if (TryParseRunHistoryKey(key, value)) {
@@ -266,7 +268,8 @@ void SaveGameData() {
         sfxVolume,
         musicVolume,
         audioMuted ? 1 : 0,
-        shipStyle == ShipStyle::Classic ? "classic" : "retro"
+        shipStyle == ShipStyle::Classic ? "classic" :
+            (shipStyle == ShipStyle::Retro ? "retro-original" : "steampunk")
     );
 
     for (int i = 0; i < MAX_SHIPS; i++) {

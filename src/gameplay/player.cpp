@@ -234,18 +234,7 @@ void Player::SetStarshipType(int type)
     starshipType = type;
     ::starshipType = type;
 
-    switch(type) {
-        case 0: ship = XWingShip; break;
-        case 1: ship = YWingShip; break;
-        case 2: ship = TieFighterShip; break;
-        case 3: ship = TieBomberShip; break;
-        case 4: ship = StarWarsFighterOneShip; break;
-        case 5: ship = ShipTwoShip; break;
-        case 6: ship = DeathFighterShip; break;
-        case 7: ship = ShlasherShip; break;
-        case 8: ship = FalconShip; break;
-        default: ship = XWingShip; break;
-    }
+    ship = *GetShipForType(type);
 
     texture = ship.texture;
     scale = ship.scale;

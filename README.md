@@ -1,6 +1,6 @@
 # Star Rift
 
-**v1.1** — A top-down space shooter built with [raylib](https://www.raylib.com/) (C++17). Fight through escalating rift waves, draft run upgrades from scrap, survive asteroid fields, defeat faction bosses and the Death Star, then spend credits on ships and hangar upgrades.
+**v1.1** — A top-down space shooter built with [raylib](https://www.raylib.com/) (C++17). Fight through escalating rift waves, draft run upgrades from scrap, survive asteroid fields, defeat faction bosses and the Furnace, then spend credits on ships and hangar upgrades.
 
 ## Requirements
 
@@ -103,7 +103,7 @@ Six options: **Rift Fight**, **Asteroids Mode**, **Hangar**, **Collections**, **
 
 Above the menu you'll see:
 - **Credits** (top right)
-- **Rift Victories** — Death Star wins in Rift Fight
+- **Rift Victories** — Furnace wins in Rift Fight
 - **Asteroids Victories** — sector-secured wins in Asteroids Mode
 - A **credit-goal nudge** pointing toward the next affordable hangar upgrade or ship unlock
 
@@ -127,8 +127,8 @@ The main survival mode. Enemies and asteroids spawn in escalating waves (15 seco
 
 | Wave | Boss | Notes |
 |------|------|-------|
-| 10 | Mini-boss | Rebellion pilots face the **Shlasher**; Empire pilots face the **Falcon** |
-| 20 | **Death Star** | Final boss — destroy it to win |
+| 10 | Mini-boss | Rebellion pilots face the **Rivet Sickle**; Empire pilots face the **Iron Caravan** |
+| 20 | **Furnace** | Final boss — destroy it to win |
 
 Both bosses have a named health bar. Wave 10 has 250 HP and up to 16 ships at once on Rift difficulty; wave 20 has 1,800 HP and up to 20. Reinforcements arrive in pairs when there is room, with higher caps on Surge and Collapse.
 
@@ -171,14 +171,14 @@ Spend credits on eight permanent upgrades. Press the numbered key to purchase; o
 
 ### Collections
 
-Browse all nine ships, view per-ship stats and records, and unlock new ships with credits. X-Wing and TIE Fighter are free starters; others range from 3,000 to 10,000 credits.
+Browse all nine ships, view per-ship stats and records, and unlock new ships with credits. Cinder Kestrel and Soot Moth are free starters; others range from 3,000 to 10,000 credits.
 
 | Tier | Ships | Cost |
 |------|-------|------|
-| Starter | X-Wing, TIE Fighter | Free |
-| Mid | Y-Wing, TIE Bomber | 3,000 |
-| Elite | Star Fighter, A-Wing, Death Fighter | 6,000 |
-| Boss | Shlasher, Falcon | 10,000 |
+| Starter | Cinder Kestrel, Soot Moth | Free |
+| Mid | Boiler Lance, Cinder Hauler | 3,000 |
+| Elite | Star Fighter, Quick Draft, Black Draft | 6,000 |
+| Boss | Rivet Sickle, Iron Caravan | 10,000 |
 
 ### Run History
 
@@ -189,7 +189,7 @@ Review your last 10 runs for Rift Fight and Asteroids (separate tabs).
 
 ### Settings
 
-**Style** switches all ship art between **Retro** (default) and **Classic** (original art, including a size-matched Death Star). It is saved automatically and does not change flight or hitboxes. Use Left/Right or the D-pad on the Style row.
+**Style** switches all ship art between **Steampunk** (default), **Retro** (the earlier pixel-art fleet), and **Classic** (the original art). It is saved automatically and does not change flight or hitboxes. Use Left/Right or the D-pad on the Style row.
 
 Adjust Y wrapping, direction pointer, master/SFX/music volume, and mute. Press **`** (grave) to toggle debug mode, which reveals dev-only options (spawn toggles, ship picker, enemy debug). Debug options are hidden in release builds (`STAR_RIFT_RELEASE=1 make build`).
 
@@ -203,7 +203,7 @@ Credits are earned at the end of each run. Runs shorter than 5 seconds earn noth
 kills × 3  +  scrap ÷ 4  +  time ÷ 2  +  wave × 8  [+ victory bonus if applicable]
 ```
 
-**Victory bonus:** `500 + wave × 25` — awarded when the Death Star is destroyed (Rift) or when an Asteroids victory condition is met.
+**Victory bonus:** `500 + wave × 25` — awarded when the Furnace is destroyed (Rift) or when an Asteroids victory condition is met.
 
 **Bounty Scanner** (hangar upgrade #8) multiplies the total by 1.15×.
 
