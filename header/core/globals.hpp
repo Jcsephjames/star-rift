@@ -45,7 +45,7 @@ extern int maxActiveEnemies;
 // SETTINGS
 extern bool debugging;
 extern bool enemyDebugging;
-extern bool yWrapping;
+inline constexpr bool yWrapping = true;
 extern bool directionPointerOn;
 extern float debugTimer;
 

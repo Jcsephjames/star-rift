@@ -11,6 +11,10 @@
 #include <locale>
 #include <string>
 
+#ifndef PLAYTEST_BUILD_ID
+#define PLAYTEST_BUILD_ID "unknown"
+#endif
+
 namespace {
 std::ofstream logFile;
 void Field(const char* value) {
@@ -34,7 +38,7 @@ void StartPlaytestLog() {
     logFile.imbue(std::locale::classic());
     logFile.open("playtest-logs/run-" + std::to_string(stamp) + ".csv");
     if (!logFile) return;
-    logFile << "time_s,wave,event,kind,subject,amount,raw,shield,context,hull,max_hull,boosting,braking,score,scrap\n";
+    logFile << "time_s,wave,event,kind,subject,amount,raw,shield,context,hull,max_hull,boosting,braking,score,scrap,schema,build_id,player_x,player_y,player_vx,player_vy,heading_deg,damage_cooldown,object_x,object_y,object_vx,object_vy,object_slot,actual_closing_speed,game_approach_speed,base_ram,outgoing_ram,speed_factor,incoming_base,incoming_final,player_arc,enemy_arc,melee_mult,collision_mult,melee_taken_mult,melee_dr\n";
     LogPlaytestEvent("run_start", asteroidsMode ? "asteroids" : "rift", player.ship.name.c_str());
     LogPlaytestEvent("settings", "difficulty", GetDifficultyName(runDifficulty));
 }
@@ -45,13 +49,27 @@ void FinishPlaytestLog(const char* outcome) {
     logFile.close();
 }
 
-void LogPlaytestEvent(const char* event, const char* kind, const char* subject, float amount, float raw, float shield, float context) {
+void LogPlaytestEvent(const char* event, const char* kind, const char* subject, float amount, float raw, float shield, float context, const PlaytestContact* contact) {
     if (!logFile.is_open()) return;
     logFile << currentRun.time << ',' << (asteroidsMode || !enemiesOn ? 0 : GetEnemyWave()) << ',';
     Field(event); logFile << ','; Field(kind); logFile << ','; Field(subject);
     logFile << ',' << amount << ',' << raw << ',' << shield << ',' << context << ','
             << player.life << ',' << player.maxHealth << ',' << player.isBoosting << ',' << player.isBraking
-            << ',' << currentRun.score << ',' << currentRun.scrap << '\n';
+            << ',' << currentRun.score << ',' << currentRun.scrap << ",3,";
+    Field(PLAYTEST_BUILD_ID);
+    logFile << ',' << player.position.x << ',' << player.position.y
+            << ',' << (player.travelVelocity.x + player.velocity.x) << ',' << (player.travelVelocity.y + player.velocity.y) << ',' << player.direction
+            << ',' << player.damageCooldown;
+    if (contact) {
+        logFile << ',' << contact->x << ',' << contact->y << ',' << contact->vx << ',' << contact->vy
+                << ',' << contact->slot << ',' << contact->actualClosingSpeed << ',' << contact->gameApproachSpeed
+                << ',' << contact->baseRam << ',' << contact->outgoingRam
+                << ',' << contact->speedFactor << ',' << contact->incomingBase << ',' << contact->incomingFinal
+                << ',' << contact->playerArc << ',' << contact->enemyArc;
+    } else logFile << ",,,,,,,,,,,,,,";
+    logFile << ',' << runMods.meleeDamageMult << ',' << runMods.collisionDamageMult
+            << ',' << runMods.meleeDamageTakenMult << ',' << runMods.meleeDamageReduction;
+    logFile << '\n';
     logFile.flush();
 }
 

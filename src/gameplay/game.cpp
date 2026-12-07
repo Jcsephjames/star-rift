@@ -89,6 +89,9 @@ void Game::Update()
         return;
     }
 
+    // One shared protection clock for ships, lasers and rocks.
+    player.damageCooldown = fmaxf(0.0f, player.damageCooldown - deltaTime);
+
     // GAME UPDATES
     TimerLogic(deltaTime);
     UpdateOverhealShield(deltaTime);
@@ -112,7 +115,13 @@ void Game::Update()
     player.Update(deltaTime);
 
     // Wrap player position around the screen Or deal with Player going below the screen
+    const Vector2 beforeWrap = player.position;
     player.position = WrapPosition(player.position, gameWidth, gameHeight);
+    if (beforeWrap.x != player.position.x || beforeWrap.y != player.position.y) {
+        const PlaytestContact origin{beforeWrap.x, beforeWrap.y, player.travelVelocity.x, player.travelVelocity.y, -1};
+        LogPlaytestEvent("player_wrap", beforeWrap.x != player.position.x
+            ? (beforeWrap.y != player.position.y ? "xy" : "x") : "y", "", 0, 0, 0, 0, &origin);
+    }
     player.bellowY = (player.position.y > gameHeight + 50.0f) ? true : false;
 
     UpdateEngineExhaust(deltaTime);

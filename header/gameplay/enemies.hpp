@@ -52,6 +52,9 @@ struct Enemy {
     float rotationRate;
     float thrustIntensity;
     float thrustBoost;
+    Vector2 velocity = {};
+    Vector2 contactRecoil = {};
+    bool touchingPlayer = false;
 };
 
 extern Enemy enemies[MAX_ENEMIES];

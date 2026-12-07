@@ -1,6 +1,7 @@
 #include "arcadeInput.hpp"
 #include "stdio.h"
 #include "ship.hpp"
+#include "contact.hpp"
 #include "textures.hpp"
 #include "globals.hpp"
 #include "runModifiers.hpp"
@@ -71,7 +72,8 @@ float Ship::GetEnemyCollisionDamageMultiplier(float facingDirection, Vector2 tar
 }
 
 float Ship::ComputeMeleeDamage(float approachSpeed, float tierMultiplier) const {
-    float base = (8.0f + approachSpeed * 0.09f + (float)damage * 0.38f) * tierMultiplier;
+    float base = (8.0f + 300.0f * 0.09f + (float)damage * 0.38f)
+        * ContactSpeedFactor(approachSpeed) * tierMultiplier;
     return base * meleeDamageMultiplier;
 }
 
@@ -189,6 +191,6 @@ void InitShips() {
     ShipTwoShip = Ship("Quick Draft", ShipAllegiance::REBELLION, shiptwo, 1.0f, 215.0f, 1.5f, 7, 720.0f, 0.12f, 500.0f,
         {3, 9}, { { -8 , 3 }, { -8 , -3 } }, 325.0f, 0.0f, 0.0f, true, true, 0.0f, 0.0f, true);
 
-    DeathStarShip = Ship("Furnace", ShipAllegiance::EMPIRE, deathStar, 2.5f, 25.0f, 1.0f, 18, 500.0f, 4.5f, 3040.0f,
+    DeathStarShip = Ship("Furnace", ShipAllegiance::EMPIRE, deathStar, 2.5f, 25.0f, 1.0f, 24, 500.0f, 2.8f, 3040.0f,
         {8, 28}, { { 0, 35 }, { -22, 20 }, { 22, 20 } }, 99999.9f, 360.0f, 360.0f, true, true, 0.85f, 0.85f);
 }

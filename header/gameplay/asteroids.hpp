@@ -30,6 +30,7 @@ struct Asteroid {
 
     float rotation;
     float rotationSpeed;
+    bool touchingPlayer = false;
 };
 
 extern Asteroid asteroids[MAX_ASTEROIDS];

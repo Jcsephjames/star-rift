@@ -1,5 +1,6 @@
 #include "playtestLog.hpp"
 #include "enemies.hpp"
+#include "contact.hpp"
 #include "arcadeText.hpp"
 #include "textures.hpp"
 #include "audio.hpp"
@@ -42,10 +43,10 @@ static const int RARE_SCRAP = 44;
 static const float ELITE_HEALTH = 25.0f;
 static const float ELITE_DROP = 15.0f;
 static const int ELITE_SCRAP = 76;
-static const float FALCON_HEALTH = 250.0f;
+static const float FALCON_HEALTH = 300.0f;
 static const float FALCON_DROP = 100.0f;
 static const int FALCON_SCRAP = 92;
-static const float DEATH_STAR_HEALTH = 1800.0f;
+static const float DEATH_STAR_HEALTH = 2200.0f;
 static const float DEATH_STAR_DROP = 150.0f;
 static const int DEATH_STAR_SCRAP = 200;
 
@@ -61,12 +62,13 @@ int GetEnemyScrapDrop(EnemyTier tier) {
 }
 
 static const float TELEGRAPH_DURATION = 0.25f;
-static const float FURNACE_TELEGRAPH_DURATION = 0.65f;
+static constexpr float STATION_TELEGRAPH_DURATION = 0.85f;
+static constexpr float STATION_VOLLEY_OFFSETS[] = { -24.0f, -12.0f, 0.0f, 12.0f, 24.0f };
 static const float REPOSITION_DURATION = 2.0f;
 static const float FIRING_RUN_DURATION = 3.5f;
 static const float PURSUE_DURATION = 3.0f;
 static constexpr float GetRiftWaveDuration(int wave) {
-    return wave <= 5 ? 15.0f : wave <= 10 ? 25.0f : 35.0f;
+    return wave <= 5 ? 15.0f : wave <= 10 ? 25.0f : wave <= DEATH_STAR_WAVE ? 30.0f : 35.0f;
 }
 static constexpr float NON_RIFT_WAVE_INTERVAL = 40.0f;
 static const int ASTEROID_FIELD_ROLL_CHANCE = 15;
@@ -167,8 +169,7 @@ struct SpawnChoice {
 struct PendingEnemySpawn {
     bool active;
     bool isBossSpawn;
-    bool spawnAtTopCenter;
-    bool hasEscort;
+    bool spawnAtArenaCenter;
     float timer;
     float warningDuration;
     bool spawnLeft;
@@ -180,7 +181,6 @@ struct PendingEnemySpawn {
 };
 
 static PendingEnemySpawn pendingSpawn = { false };
-static bool nextBossSpawnHasEscort = false;
 
 static bool IsBossTier(EnemyTier tier) {
     return tier == EnemyTier::FALCON || tier == EnemyTier::DEATH_STAR;
@@ -194,10 +194,6 @@ bool IsBossEncounter() {
 
 float GetWaveTimeRemaining() { return fmaxf(0.0f, currentWaveDuration - waveElapsed); }
 float GetWaveProgress() { return fminf(1.0f, waveElapsed / currentWaveDuration); }
-
-static float EscortSpawnY(float y) {
-    return (y < gameHeight / 2.0f) ? y + gameHeight * 0.40f : y - gameHeight * 0.40f;
-}
 
 static SpawnChoice GetBossSpawnChoice() {
     ShipAllegiance playerAllegiance = Ship::GetAllegianceForType(player.starshipType);
@@ -261,10 +257,7 @@ static int GetActiveEnemyCap() {
     if (waveBonus > 4) waveBonus = 4;
 
     int cap = baseCap + waveBonus + GetDifficultyEnemyCapBonus();
-    if (IsBossEncounter()) {
-        const int bossCap = (currentWave == DEATH_STAR_WAVE ? 20 : 16) + GetDifficultyEnemyCapBonus();
-        return (3 * bossCap + 2) / 4;
-    }
+    if (IsBossEncounter()) return 2; // One boss and at most one reinforcement.
     return cap < LATE_GAME_ENEMY_CAP ? cap : LATE_GAME_ENEMY_CAP;
 }
 
@@ -276,11 +269,7 @@ static float GetSpawnInterval() {
     int wave = GetEnemyWave();
     interval -= (wave - 1) * WAVE_SPAWN_INTERVAL_REDUCTION;
     interval = fmaxf(MIN_SPAWN_INTERVAL, interval);
-    // Pending warnings pause the spawn clock, so scale the whole spawn cycle.
-    if (IsBossEncounter()) {
-        constexpr float warning = 0.85f;
-        return (fmaxf(0.30f, interval * 0.25f) + warning) / 0.90f - warning;
-    }
+    if (IsBossEncounter()) return 10.0f; // Plus the spawn warning.
     if (IsAsteroidFieldWave()) return interval;
     return fmaxf(0.05f, (interval + SPAWN_WARNING_DURATION) / 1.15f - SPAWN_WARNING_DURATION);
 }
@@ -362,12 +351,7 @@ static void BeginPendingSpawn(bool isBoss) {
     float angleBase = spawnLeft ? 0.0f : 180.0f;
 
     SpawnChoice choice = isBoss ? GetBossSpawnChoice() : PickOpposingShip();
-    const bool bossReinforcement = !isBoss && IsBossEncounter();
-    const bool hasEscort = bossReinforcement && nextBossSpawnHasEscort;
-    if (isBoss) nextBossSpawnHasEscort = false;
-    if (bossReinforcement) nextBossSpawnHasEscort = !nextBossSpawnHasEscort;
-    float warningDuration = isBoss ? BOSS_SPAWN_WARNING_DURATION
-        : (bossReinforcement ? 0.85f : SPAWN_WARNING_DURATION);
+    float warningDuration = isBoss ? BOSS_SPAWN_WARNING_DURATION : SPAWN_WARNING_DURATION;
     float spawnY = isBoss
         ? gameHeight * 0.5f
         : (float)GetRandomValue(80, gameHeight - 80);
@@ -375,8 +359,7 @@ static void BeginPendingSpawn(bool isBoss) {
     pendingSpawn = {
         .active = true,
         .isBossSpawn = isBoss,
-        .spawnAtTopCenter = false,
-        .hasEscort = hasEscort,
+        .spawnAtArenaCenter = false,
         .timer = warningDuration,
         .warningDuration = warningDuration,
         .spawnLeft = spawnLeft,
@@ -391,18 +374,16 @@ static void BeginPendingSpawn(bool isBoss) {
 static void BeginDeathStarPendingSpawn() {
     deathStarSpawnQueued = false;
     deathStarSpawnedThisGame = true;
-    nextBossSpawnHasEscort = false;
 
     SpawnChoice choice = GetDeathStarSpawnChoice();
     pendingSpawn = {
         .active = true,
         .isBossSpawn = true,
-        .spawnAtTopCenter = true,
-        .hasEscort = false,
+        .spawnAtArenaCenter = true,
         .timer = DEATH_STAR_SPAWN_WARNING_DURATION,
         .warningDuration = DEATH_STAR_SPAWN_WARNING_DURATION,
         .spawnLeft = false,
-        .spawnY = gameHeight * 0.14f,
+        .spawnY = gameHeight * 0.5f,
         .choice = choice,
         .playstyle = EnemyPlaystyle::BOSS_STATION,
         .direction = 180.0f,
@@ -419,7 +400,7 @@ static void CompletePendingSpawn() {
     if (!pendingSpawn.active) return;
 
     Vector2 position;
-    if (pendingSpawn.spawnAtTopCenter) {
+    if (pendingSpawn.spawnAtArenaCenter) {
         position = { gameWidth / 2.0f, pendingSpawn.spawnY };
     } else {
         position = {
@@ -436,13 +417,6 @@ static void CompletePendingSpawn() {
         pendingSpawn.breakDirection
     );
     if (spawned >= 0 && pendingSpawn.isBossSpawn) SpawnBossBombRefill();
-    if (pendingSpawn.hasEscort && IsBossEncounter() && CountActiveEnemies() < GetActiveEnemyCap()) {
-        SpawnChoice escort = PickOpposingShip();
-        const bool left = !pendingSpawn.spawnLeft;
-        SpawnEnemyAt(escort, PickPlaystyle(escort.tier),
-            {left ? -40.0f : gameWidth + 40.0f, EscortSpawnY(pendingSpawn.spawnY)},
-            (left ? 0.0f : 180.0f) + GetRandomValue(-20, 20), left ? -1.0f : 1.0f);
-    }
     pendingSpawn.active = false;
 }
 
@@ -518,7 +492,7 @@ void ContinueEndlessRift() {
     if (asteroidsMode || !enemiesOn) return;
 
     SpawnFloatingText(
-        { gameWidth / 2.0f, gameHeight * 0.14f },
+        { gameWidth / 2.0f, gameHeight * 0.5f },
         "ENDLESS MODE",
         (Color){ 255, 210, 80, 255 }
     );
@@ -537,6 +511,14 @@ static void EnemySpawnTimer(float deltaTime) {
     if (!enemiesOn || asteroidsMode) return;
 
     UpdateWaves(deltaTime);
+
+    // Existing fighters retreat as the boss arrives; no kill rewards.
+    if (bossSpawnQueued || deathStarSpawnQueued) {
+        for (Enemy& enemy : enemies) {
+            if (!IsBossTier(enemy.tier)) enemy.active = false;
+        }
+        enemySpawnTimer = 0.0f;
+    }
 
     // A queued encounter takes priority over regular warnings.
     if (pendingSpawn.active && !(bossSpawnQueued || deathStarSpawnQueued)) return;
@@ -774,7 +756,13 @@ static void UpdateEnemyTelegraph(Enemy* enemy, float deltaTime) {
     if (enemy->telegraphTimer <= 0.0f) {
         enemy->telegraphTimer = 0.0f;
         bool peelAfter = enemy->playstyle == EnemyPlaystyle::STALKER;
-        FireEnemyLaser(enemy, enemy->pendingFireDirection, peelAfter);
+        if (enemy->playstyle == EnemyPlaystyle::BOSS_STATION) {
+            for (float offset : STATION_VOLLEY_OFFSETS) {
+                FireEnemyLaser(enemy, NormalizeAngle(enemy->pendingFireDirection + offset), false);
+            }
+        } else {
+            FireEnemyLaser(enemy, enemy->pendingFireDirection, peelAfter);
+        }
     }
 }
 
@@ -1014,7 +1002,7 @@ static void UpdateBossStationAI(Enemy* enemy, float deltaTime, float distance, f
     enemy->thrustBoost = 0.4f;
 
     float driftX = sinf((float)GetTime() * 0.35f * WORLD_TRAVEL_SPEED_SCALE) * 18.0f;
-    float anchorY = gameHeight * 0.14f + sinf((float)GetTime() * 0.22f * WORLD_TRAVEL_SPEED_SCALE) * 6.0f;
+    float anchorY = gameHeight * 0.5f + sinf((float)GetTime() * 0.22f * WORLD_TRAVEL_SPEED_SCALE) * 6.0f;
     enemy->position.x = gameWidth / 2.0f + driftX;
     enemy->position.y = anchorY;
     enemy->direction = angleToPlayer;
@@ -1022,7 +1010,7 @@ static void UpdateBossStationAI(Enemy* enemy, float deltaTime, float distance, f
     if (enemy->telegraphTimer > 0.0f) return;
 
     if (distance < 920.0f && enemy->timeSinceLastShot >= enemy->ship.shotCooldown) {
-        enemy->telegraphTimer = FURNACE_TELEGRAPH_DURATION;
+        enemy->telegraphTimer = STATION_TELEGRAPH_DURATION;
         PlaySfx(SfxId::BOSS_CHARGE);
         enemy->pendingFireDirection = angleToPlayer;
     }
@@ -1147,8 +1135,6 @@ static void CheckLaserEnemyCollisions() {
 }
 
 static void CheckEnemyLaserPlayerCollisions(float deltaTime) {
-    player.damageCooldown -= deltaTime;
-    if (player.damageCooldown < 0.0f) player.damageCooldown = 0.0f;
 
     for (int i = 0; i < (int)activeLasers.size(); ) {
         Laser* laser = activeLasers[i];
@@ -1206,62 +1192,70 @@ static float GetTierCollisionMultiplier(EnemyTier tier) {
     }
 }
 
-static float GetPlayerApproachSpeed() {
-    float moveSpeed = player.speed;
-    if (player.isBoosting) moveSpeed *= player.boost;
-    else if (player.isBraking) moveSpeed *= 0.5f;
-    return fmaxf(moveSpeed, Vector2Length(player.velocity));
-}
-
-static float GetEnemyApproachSpeed(const Enemy& enemy) {
-    return enemy.ship.speed * fmaxf(enemy.thrustBoost, 1.0f);
-}
-
 static void CheckEnemyPlayerCollisions() {
-    const float minRamSpeed = 35.0f;
-    float playerApproach = GetPlayerApproachSpeed();
-
     for (int i = 0; i < MAX_ENEMIES; i++) {
         Enemy& enemy = enemies[i];
         if (!enemy.active) continue;
-
-        float totalRadius = enemy.radius + player.radius;
-        if (Vector2Distance(enemy.position, player.position) >= totalRadius) continue;
-
-        Vector2 collisionNormal = Vector2Normalize(Vector2Subtract(player.position, enemy.position));
-        player.velocity = Vector2Add(player.velocity, Vector2Scale(collisionNormal, 40.0f));
-
-        float tierMult = GetTierCollisionMultiplier(enemy.tier);
-        float enemyApproach = GetEnemyApproachSpeed(enemy);
-
-        if (player.damageCooldown <= 0.0f) {
-            float baseDamage = enemy.ship.ComputeMeleeDamage(enemyApproach, tierMult);
-            float damageMult = player.ship.GetPlayerCollisionDamageMultiplier(
-                player.direction, player.position, enemy.position);
-            float damage = baseDamage * damageMult;
-            if (damage > 0.0f) {
-                ApplyLoggedDamage("ship_collision", enemy.ship.name.c_str(), baseDamage, GetEffectiveMeleeDamageTaken(damage), enemyApproach);
+        bool wrap = !enemy.enteringScreen && enemy.tier != EnemyTier::DEATH_STAR;
+        Vector2 offset = ContactOffset(enemy.position, player.position, wrap);
+        float distance = Vector2Length(offset);
+        float radius = enemy.radius + player.radius;
+        if (distance > radius + 3.0f) enemy.touchingPlayer = false;
+        if (distance >= radius) continue;
+        Vector2 normal = distance > 0.001f ? Vector2Scale(offset, 1.0f / distance) : Vector2{1, 0};
+        float closing = ContactClosingSpeed(Vector2Add(player.travelVelocity, player.velocity), enemy.velocity, normal);
+        bool fresh = !enemy.touchingPlayer;
+        enemy.touchingPlayer = true;
+        float incoming = 0, outgoing = 0;
+        float incomingBase = enemy.ship.ComputeMeleeDamage(closing, GetTierCollisionMultiplier(enemy.tier));
+        float outgoingBase = player.ship.ComputeMeleeDamage(closing);
+        float playerArc = player.ship.GetPlayerCollisionDamageMultiplier(
+            player.direction, player.position, Vector2Subtract(player.position, offset));
+        float enemyArc = enemy.ship.GetEnemyCollisionDamageMultiplier(
+            enemy.direction, enemy.position, Vector2Add(enemy.position, offset));
+        PlaytestContact contact{enemy.position.x, enemy.position.y, enemy.velocity.x, enemy.velocity.y, i, closing, closing, outgoingBase};
+        contact.speedFactor = ContactSpeedFactor(closing);
+        contact.incomingBase = incomingBase; contact.playerArc = playerArc; contact.enemyArc = enemyArc;
+        float protection = player.damageCooldown;
+        if (fresh && protection <= 0.0f) {
+            incoming = GetEffectiveMeleeDamageTaken(incomingBase * playerArc);
+            if (incoming > 0) {
+                ApplyLoggedDamage("ship_collision", enemy.ship.name.c_str(), incomingBase, incoming, closing);
                 player.damageCooldown = 0.8f;
-                TriggerPlayerHitShake(damage);
+                TriggerPlayerHitShake(incoming);
             }
         }
-
-        if (enemy.collisionDamageCooldown <= 0.0f && playerApproach >= minRamSpeed) {
-            float ramDamage = player.ship.ComputeMeleeDamage(playerApproach, 1.0f);
-            ramDamage = GetEffectiveOutgoingMeleeDamage(ramDamage);
-            ramDamage *= enemy.ship.GetEnemyCollisionDamageMultiplier(
-                enemy.direction, enemy.position, player.position);
-            if (ramDamage > 0.0f) {
-                LogPlaytestEvent("target_hit", "ram", enemy.ship.name.c_str(), ramDamage);
-                enemy.health -= ramDamage;
+        if (fresh && enemy.collisionDamageCooldown <= 0.0f) {
+            outgoing = GetEffectiveOutgoingMeleeDamage(outgoingBase) * enemyArc;
+            if (outgoing > 0) {
+                contact.outgoingRam = outgoing;
+                LogPlaytestEvent("target_hit", "ram", enemy.ship.name.c_str(), outgoing, 0, 0, 0, &contact);
+                enemy.health -= outgoing;
                 enemy.hitFlashTimer = 0.15f;
                 enemy.collisionDamageCooldown = 0.8f;
-                SpawnLaserImpact(enemy.position, Vector2Subtract(enemy.position, player.position));
-
-                if (enemy.health <= 0.0f) {
-                    DestroyEnemyFromCollision(enemy);
-                }
+                SpawnLaserImpact(enemy.position, Vector2Negate(normal));
             }
+        }
+        contact.incomingFinal = incoming;
+        if (fresh) LogPlaytestEvent("contact", protection > 0 ? "ship_protected" : "ship_open", enemy.ship.name.c_str(), 0, 0, 0, 0, &contact);
+        if (fresh && debugging) TraceLog(LOG_INFO,
+            "CONTACT time=%.3f wave=%d enemy=%d ship=%s pv=(%.2f,%.2f) ev=(%.2f,%.2f) normal=(%.3f,%.3f) closing=%.2f factor=%.3f protection=%.2f base_in=%.2f arc_in=%.2f taken_mult=%.2f dr=%.2f in=%.2f base_out=%.2f melee_mult=%.2f ram_mult=%.2f arc_out=%.2f out=%.2f hull=%.2f enemy_hull=%.2f",
+            GetTime(), GetEnemyWave(), i, enemy.ship.name.c_str(), player.travelVelocity.x + player.velocity.x, player.travelVelocity.y + player.velocity.y,
+            enemy.velocity.x, enemy.velocity.y, normal.x, normal.y, closing, ContactSpeedFactor(closing), protection,
+            incomingBase, playerArc, runMods.meleeDamageTakenMult, runMods.meleeDamageReduction,
+            incoming, outgoingBase, runMods.meleeDamageMult, runMods.collisionDamageMult, enemyArc,
+            outgoing, player.life, enemy.health);
+        if (enemy.health <= 0) { DestroyEnemyFromCollision(enemy); continue; }
+        if (player.life <= 0) continue;
+        // Separate even protected contacts; recoil only on entry, never every overlap frame.
+        float share = enemy.tier == EnemyTier::DEATH_STAR ? 1.0f : 0.5f;
+        float correction = radius - distance + 0.5f;
+        player.position = Vector2Add(player.position, Vector2Scale(normal, correction * share));
+        enemy.position = Vector2Subtract(enemy.position, Vector2Scale(normal, correction * (1.0f-share)));
+        if (fresh) {
+            float impulse = closing + ContactBounceSpeed(closing);
+            player.velocity = Vector2Add(player.velocity, Vector2Scale(normal, impulse * share));
+            enemy.contactRecoil = Vector2Subtract(enemy.contactRecoil, Vector2Scale(normal, impulse * (1.0f-share)));
         }
     }
 }
@@ -1270,9 +1264,18 @@ static void DrawEnemyTelegraph(const Enemy& enemy) {
     if (enemy.playstyle == EnemyPlaystyle::FIRING_RUN) return;
     if (enemy.telegraphTimer <= 0.0f) return;
 
-    const float duration = enemy.playstyle == EnemyPlaystyle::BOSS_STATION
-        ? FURNACE_TELEGRAPH_DURATION : TELEGRAPH_DURATION;
-    float progress = 1.0f - (enemy.telegraphTimer / duration);
+    if (enemy.playstyle == EnemyPlaystyle::BOSS_STATION) {
+        const float progress = Clamp(1.0f - enemy.telegraphTimer / STATION_TELEGRAPH_DURATION, 0.0f, 1.0f);
+        for (float offset : STATION_VOLLEY_OFFSETS) {
+            const Vector2 forward = EnemyForwardVector(enemy.pendingFireDirection + offset);
+            const Vector2 start = Vector2Add(enemy.position, Vector2Scale(forward, enemy.radius));
+            const Vector2 end = Vector2Add(enemy.position, Vector2Scale(forward, enemy.ship.laserRange));
+            DrawLineEx(start, end, 1.5f + progress * 2.0f, Fade(ORANGE, 0.20f + progress * 0.55f));
+        }
+        return;
+    }
+
+    float progress = 1.0f - (enemy.telegraphTimer / TELEGRAPH_DURATION);
     Vector2 forward = EnemyForwardVector(enemy.pendingFireDirection);
     Vector2 muzzle = Vector2Add(enemy.position, Vector2Scale(forward, 18.0f));
     Vector2 end = Vector2Add(muzzle, Vector2Scale(forward, 70.0f + progress * 40.0f));
@@ -1319,7 +1322,7 @@ static void DrawSpawnPortal(float edgeX, float centerY, bool fromLeft, float pro
     DrawLineEx({ seamX, topY }, { seamX, botY }, 1.0f + progress * 0.75f, Fade(WHITE, alpha * 0.95f));
 }
 
-static void DrawTopSpawnPortal(float centerX, float centerY, float progress, float pulse) {
+static void DrawFinaleSpawnPortal(float centerX, float centerY, float progress, float pulse) {
     float alpha = (0.3f + progress * 0.65f) * pulse;
     float portalWidth = 120.0f + progress * 80.0f;
     float portalHeight = 40.0f + progress * 25.0f;
@@ -1343,24 +1346,20 @@ static void DrawSpawnWarning() {
     float progress = 1.0f - (pendingSpawn.timer / pendingSpawn.warningDuration);
     float pulse = 0.6f + 0.4f * sinf((float)GetTime() * 7.0f);
 
-    if (pendingSpawn.spawnAtTopCenter) {
-        DrawTopSpawnPortal(gameWidth / 2.0f, pendingSpawn.spawnY, progress, pulse);
+    if (pendingSpawn.spawnAtArenaCenter) {
+        DrawFinaleSpawnPortal(gameWidth / 2.0f, pendingSpawn.spawnY, progress, pulse);
     } else {
         float edgeX = pendingSpawn.spawnLeft ? 0.0f : (float)gameWidth;
         DrawSpawnPortal(edgeX, pendingSpawn.spawnY, pendingSpawn.spawnLeft, progress, pulse);
     }
 
-    if (pendingSpawn.hasEscort && IsBossEncounter() && CountActiveEnemies() + 1 < GetActiveEnemyCap()) {
-        const bool left = !pendingSpawn.spawnLeft;
-        DrawSpawnPortal(left ? 0.0f : float(gameWidth), EscortSpawnY(pendingSpawn.spawnY), left, progress, pulse);
-    }
 }
 
 static void DrawBossIncoming() {
     if (!pendingSpawn.active || !pendingSpawn.isBossSpawn) return;
     const float progress = 1.0f - pendingSpawn.timer / pendingSpawn.warningDuration;
     const char* bossLabel = pendingSpawn.choice.ship->name.c_str();
-    const char* subtitle = pendingSpawn.spawnAtTopCenter ? "WAVE 20  /  FINAL BOSS INCOMING" : "WAVE 10  /  BOSS INCOMING";
+    const char* subtitle = pendingSpawn.spawnAtArenaCenter ? "WAVE 20  /  FINAL BOSS INCOMING" : "WAVE 10  /  BOSS INCOMING";
     int titleSize = 30;
     int subtitleSize = 18;
     float bannerAlpha = 0.55f + progress * 0.45f;
@@ -1461,7 +1460,6 @@ void EnemyUpdateLoop(float deltaTime) {
     UpdatePickups(deltaTime);
     CheckLaserEnemyCollisions();
     CheckEnemyLaserPlayerCollisions(deltaTime);
-    CheckEnemyPlayerCollisions();
 
     for (int i = 0; i < MAX_ENEMIES; i++) {
         Enemy* enemy = &enemies[i];
@@ -1480,7 +1478,11 @@ void EnemyUpdateLoop(float deltaTime) {
         UpdateEnemyTelegraph(enemy, deltaTime);
         enemy->thrustIntensity = 0.55f;
         enemy->thrustBoost = 1.0f;
+        Vector2 beforeMovement = enemy->position;
         UpdateEnemyAI(enemy, deltaTime);
+        enemy->position = Vector2Add(enemy->position, Vector2Scale(enemy->contactRecoil, deltaTime));
+        enemy->velocity = deltaTime > 0 ? Vector2Scale(Vector2Subtract(enemy->position, beforeMovement), 1.0f / deltaTime) : Vector2{0, 0};
+        enemy->contactRecoil = Vector2Scale(enemy->contactRecoil, expf(-12.0f * deltaTime));
 
         float deltaDir = AngleDifference(enemy->prevDirection, enemy->direction);
         enemy->rotationRate = deltaDir / deltaTime;
@@ -1507,6 +1509,7 @@ void EnemyUpdateLoop(float deltaTime) {
         };
         EmitEngineExhaust(exhaust);
     }
+    CheckEnemyPlayerCollisions();
 }
 
 void EnemyDrawAll() {

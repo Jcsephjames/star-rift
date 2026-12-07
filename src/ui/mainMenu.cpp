@@ -39,7 +39,6 @@ void MainMenu::Update() {
         {
             case 0: { // Rift Fight
                 asteroidsMode = false;
-                yWrapping = false;
                 asteroidsOn = true;
                 enemiesOn = true;
                 startGame = true;
@@ -49,7 +48,6 @@ void MainMenu::Update() {
                 asteroidsMode = true;
                 asteroidsOn = true;
                 enemiesOn = false;
-                yWrapping = true;
                 startGame = true;
                 break;
             }
