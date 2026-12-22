@@ -1,4 +1,5 @@
 #include "playtestLog.hpp"
+#include "academy.hpp"
 #include "globals.hpp"
 #include "player.hpp"
 #include "enemies.hpp"
@@ -393,7 +394,7 @@ void ApplyLoggedDamage(const char* kind, const char* source, float raw, float mi
         currentRun.combat.hullHit();
     }
     player.life -= healthDamage;
-    if (actual > 0 && player.life <= 0 && !game.gameOver && !campaign::raiderHuntActive()) {
+    if (actual > 0 && player.life <= 0 && !game.gameOver && !campaign::raiderHuntActive() && !academy::active()) {
         const auto cause = ArcadeDeathCause(kind, source);
         if (enemiesOn && !asteroidsMode) {
             const auto* boss = GetRiftEncounterStatus().boss;
