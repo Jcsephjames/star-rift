@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 raylib_prefix="$(brew --prefix raylib)"
 test_bin="$(mktemp /tmp/star-rift-contacts.XXXXXX)"
 trap 'rm -f "$test_bin"' EXIT
-sources=(src/core/*.cpp src/ui/*.cpp src/meta/*.cpp)
+sources=(src/core/*.cpp src/ui/*.cpp src/fusions/*.cpp src/meta/*.cpp)
 for source in src/gameplay/*.cpp; do
     [[ "$source" == src/gameplay/enemies.cpp || "$source" == src/gameplay/asteroids.cpp ]] || sources+=("$source")
 done
