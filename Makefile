@@ -1,4 +1,4 @@
-.PHONY: build run clean
+.PHONY: build run clean vita
 
 build:
 	@./.venv/bin/build
@@ -8,3 +8,6 @@ run:
 
 clean:
 	@./.venv/bin/clean
+
+vita:
+	@sh packaging/vita/build.sh
