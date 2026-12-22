@@ -1,27 +1,38 @@
 #pragma once
-#ifndef MAIN_MENU_HPP
-#define MAIN_MENU_HPP
+#include <cstdint>
+#include <raylib.h>
+
+class FlightDeck;
+namespace campaign { class Command; }
 
 class MainMenu {
-    public:
-        void Update();
-        void Draw();
-        bool ShouldStartGame() const;
-        bool ShouldOpenCollections() const;
-        bool ShouldOpenHangar() const;
-        bool ShouldOpenSettings() const;
-        bool ShouldOpenRunHistory() const;
-        bool collections = false;
-        bool hangar = false;
-        bool runHistory = false;
-        bool settings = false;
-        bool startGame = false;
-    private:
-        int menuSelection = 0;
-        int menuOptions = 5;
-        bool gameStarted = false;
-        bool showControls = false;
-    };
+public:
+    enum class Action { None, Campaign, Arcade, Intro, Quit };
 
+    // The menu owns navigation, but only Command may open or create a campaign.
+    bool Load(const campaign::Command& command);
+    void IntroFinished() const;
+    void RememberSlot(int slot);
+    void ReturnFromCampaign(campaign::Command& command);
+    Action Update(campaign::Command& command, int width, int height);
+    void Draw(campaign::Command& command, FlightDeck& deck, RenderTexture2D canvas, int width, int height);
+    void Unload();
 
-#endif // MAIN_MENU_HPP
+private:
+    enum Page { Home, Campaigns, Options, Exit, Count };
+    Page page = Home;
+    int selection[Count]{};
+    int recent = -1;
+    bool controls = false;
+    bool confirmingDelete = false, deleteSelected = false;
+    std::uint64_t deleteRevision = 0;
+    const char* slotNotice = nullptr;
+    int sceneId = -1;
+    float transition = 1;
+    Rectangle lastFrame{};
+    RenderTexture2D previous{};
+    struct View;
+    View buildView(const campaign::Command& command, int width, int height) const;
+    void back();
+    void refresh(campaign::Command& command);
+};

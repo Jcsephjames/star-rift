@@ -4,11 +4,15 @@
 
 inline Font arcadeFont{};
 inline void LoadArcadeFont() {
-    int points[102];
+    int points[108];
     for (int i = 0; i < 95; ++i) points[i] = 32 + i;
     points[95] = 0x00B7; points[96] = 0x2013; points[97] = 0x2014;
     points[98] = 0x2190; points[99] = 0x2192; points[100] = 0x2191; points[101] = 0x2193;
-    arcadeFont = LoadFontEx("assets/fonts/DejaVuSans-Bold.ttf", 48, points, 102);
+    // Vita pad prompts use the face button shapes, in addition to D-pad arrows.
+    points[102] = 0x2715; points[103] = 0x25CB; points[104] = 0x25A1; points[105] = 0x25B3;
+    points[106] = 0x00D7; // Combat multiplier
+    points[107] = 0x00B0; // Reversal angle
+    arcadeFont = LoadFontEx("assets/fonts/DejaVuSans-Bold.ttf", 48, points, sizeof(points)/sizeof(points[0]));
     if (arcadeFont.texture.id && arcadeFont.texture.id != GetFontDefault().texture.id)
         SetTextureFilter(arcadeFont.texture, TEXTURE_FILTER_BILINEAR);
 }
