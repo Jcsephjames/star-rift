@@ -1,46 +1,66 @@
+#include "campaign.hpp"
+#include "raiderHunt.hpp"
+#include "opening.hpp"
 #include "playtestLog.hpp"
+#include "tools/hangar/studies/hall/blackBox.hpp"
 #include "arcadeInput.hpp"
+#include "arcadeFlyby.hpp"
+#include "arcadeModels.hpp"
 #include "arcadeText.hpp"
 #include <raylib.h>
 #include <algorithm>
 #include <cstring>
 #include "globals.hpp"
+#include "gameCanvas.hpp"
+#include "fpsCounter.hpp"
+#ifdef STAR_RIFT_VITA
+#include <unistd.h>
+#endif
 #include "mainMenu.hpp"
+#include "arcadeHangar.hpp"
+#include "classicRift.hpp"
+#include "wingMission.hpp"
+#include "cosmoXScreen.hpp"
+#include "unlocks.hpp"
 #include "textures.hpp"
-#include "settings.hpp"
+#include "background.hpp"
+#include "waveBackground.hpp"
+#include "effects.hpp"
 #include "shipSelection.hpp"
-#include "collections.hpp"
-#include "hangar.hpp"
+#include "flightDeck.hpp"
 #include "runHistoryScreen.hpp"
 #include "saveData.hpp"
 #include "metaProgression.hpp"
 #include "enemies.hpp"
+#include "riftMusic.hpp"
+#include "runModifiers.hpp"
 #include "audio.hpp"
 #include "cardDraft.hpp"
+#include "fusionChoice.hpp"
 #include "difficulty.hpp"
 
-// #include "player.hpp"
-// #include "laser.hpp"
-// #include "game.hpp"
-// #include "background.hpp"
-// #include "ship.hpp"
-// #include "laserManager.hpp"
-// #include "asteroids.hpp"
-
 int main(int argc, char* argv[]) {
-    bool devMode = false;
+    bool devMode = false, openFlightDeck = false;
     for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--flight-deck") == 0) openFlightDeck = true;
         if (strcmp(argv[i], "--dev") == 0) {
             devMode = true;
         }
     }
 
     // Initialization
+#ifdef STAR_RIFT_VITA
+    // Resolve all bundled assets relative to the installed application.
+    if (chdir("app0:") != 0) chdir("app0:/");
+    InitWindow(960, 544, "Rift Wars");
+#else
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
-    InitWindow(screenWidth * 3 / 4, screenHeight * 3 / 4, "Star Rift");
+    InitWindow(screenWidth * 3 / 4, screenHeight * 3 / 4, "Rift Wars");
+    SetExitKey(KEY_NULL); // Escape belongs to the current menu or pause screen.
     SetWindowMinSize(screenWidth / 2, screenHeight / 2);
     ToggleBorderlessWindowed();
-    RenderTexture2D canvas = LoadRenderTexture(screenWidth, screenHeight);
+#endif
+    RenderTexture2D canvas = LoadRenderTexture(gameCanvas::width, gameCanvas::height);
     if (canvas.id == 0) {
         CloseWindow();
         return 1;
@@ -56,6 +76,9 @@ int main(int argc, char* argv[]) {
     InitAudio();
 
     LoadAllTextures();
+    LoadStarTexture();
+    waveSky::load();
+    LoadEffectTextures();
     LoadArcadeFont();
     InitShips();
     LoadGameData();
@@ -64,33 +87,164 @@ int main(int argc, char* argv[]) {
     }
     player.SetStarshipType(starshipType);
 
-    enum GameScreen { MAIN_MENU, SHIP_SELECTION, GAME, ASTEROIDS, COLLECTIONS, HANGAR, RUN_HISTORY, SETTINGS };
+    enum GameScreen { INTRO, CAMPAIGN, MAIN_MENU, OPEN_DECK, COSMOX, SHIP_SELECTION, ARCADE_LAUNCH, GAME, ASTEROIDS, FLIGHT_DECK, RUN_HISTORY, FINAL_MOMENTS };
 
-    GameScreen currentScreen = MAIN_MENU;
+    Opening opening;
+    campaign::Command command;
+    command.load();
+    bool arcadeEntered = false;
     MainMenu mainMenu;
-    Settings settings;
-    Collections collections;
-    Hangar hangar;
+    const bool firstLaunch = mainMenu.Load(command);
+    GameScreen currentScreen = !devMode && firstLaunch ? INTRO : MAIN_MENU;
+    FlightDeck flightDeck;
+    ArcadeHangar hangar;
+    CosmoXScreen workshop;
+    bool inShipyard = false;
+    float launchElapsed = 0;
     RunHistoryScreen runHistoryScreen;
+    passage::BlackBox replay;
+    FpsCounter fps;
     shipSelection.InitShips();
+    if (openFlightDeck) {
+        flightDeck.Open(starshipType);
+        currentScreen = FLIGHT_DECK;
+        arcadeEntered = true;
+    }
 
+    auto openDeck = [&](bool landing = false) {
+        classicRiftFight = false;
+        wingMission::latch(nullptr);
+        // A challenge can lend a hull that the pilot hasn't bought.
+        const bool owned = IsShipUnlocked(player.starshipType);
+        const bool won = landing && game.victory && player.life > 0;
+        if (!owned) player.SetStarshipType(hangar.SelectedShip());
+        hangar.Open(player.starshipType, landing, won);
+        currentScreen = OPEN_DECK;
+        arcadeEntered = true;
+    };
     // Main Game Loop
     while (!WindowShouldClose()) {
         UpdateMenuStick();
+#ifndef STAR_RIFT_VITA
         if (IsKeyPressed(KEY_F11)) ToggleBorderlessWindowed();
+#ifndef STAR_RIFT_KODI_BUILD
+        if (PadPressed(GAMEPAD_BUTTON_MIDDLE_LEFT)) ToggleBorderlessWindowed();
+#endif
+#endif
         const int width = std::max(1, GetScreenWidth());
         const int height = std::max(1, GetScreenHeight());
         const float scale = std::min(float(width) / screenWidth, float(height) / screenHeight);
         const int left = int((width - screenWidth * scale) / 2);
         const int top = int((height - screenHeight * scale) / 2);
+        // Draw once at native resolution, above the canvas and any draft or pause UI.
+        auto present = [&] {
+            if (showFps) {
+                const float hudScale = scale * uiScale;
+                // Leave the right-hand instruments clear in flight, and the
+                // resource balances clear on the campaign management screens.
+                const bool management = currentScreen == CAMPAIGN && !command.flying();
+                const int right = currentScreen == MAIN_MENU ? width - 10 : left + int(1152*hudScale);
+                const int y = top + int((management ? 92 : 14)*hudScale);
+                fps.draw(right, y, hudScale);
+            } else fps.reset();
+            EndDrawing();
+        };
+        UpdateAudio();
+        if (currentScreen == FINAL_MOMENTS) {
+            SetMouseOffset(0, 0);
+            SetMouseScale(1, 1);
+            BeginDrawing();
+            const bool leave = replay.viewer(GetFrameTime());
+            EndDrawing();
+            if (leave) {
+                replay.unload();
+                currentScreen = asteroidsMode ? ASTEROIDS : GAME;
+            }
+            continue;
+        }
+        if (currentScreen == OPEN_DECK || currentScreen == COSMOX) {
+            SetMouseOffset(0, 0);
+            SetMouseScale(1, 1);
+            if (currentScreen == COSMOX || !hangar.UsingJukebox()) PlayMusic(MusicId::MENU);
+            UpdateLegendaryDraftAudio(false);
+            UpdateBoostAudio(false, false, false, 0);
+            BeginDrawing();
+            if (currentScreen == COSMOX) {
+                const bool leave = workshop.Frame(width, height);
+                present();
+                if (leave) openDeck();
+                continue;
+            }
+            using Action = ArcadeHangar::Action;
+            const auto action = hangar.Frame(flightDeck, workshop, width, height);
+            present();
+            const int hull = hangar.SelectedShip();
+            switch (action) {
+                case Action::Back:
+                    SaveGameData();
+                    currentScreen = MAIN_MENU;
+                    break;
+                case Action::Shipyard:
+                    inShipyard = true;
+                    flightDeck.OpenShipyard(hull);
+                    currentScreen = FLIGHT_DECK;
+                    break;
+                case Action::Workshop:
+                    if (workshop.Open(hull)) currentScreen = COSMOX;
+                    else TraceLog(LOG_WARNING,"Could not open CosmoX for ship %d",hull);
+                    break;
+                case Action::History: currentScreen = RUN_HISTORY; break;
+                case Action::CompareShips:
+                case Action::Launch:
+                    asteroidsMode = hangar.SelectedFlight() == ArcadeHangar::Flight::Asteroids;
+                    wingLeaderChallenge = hangar.SelectedFlight() == ArcadeHangar::Flight::WingLeader;
+                    classicRiftFight = hangar.SelectedFlight() == ArcadeHangar::Flight::Classic;
+                    if (action == Action::CompareShips) {
+                        shipSelection.SetInitialShip(hull, runDifficulty, wingLeaderChallenge ? hangar.WingMission() : nullptr);
+                        currentScreen = SHIP_SELECTION;
+                        break;
+                    }
+                    // The hangar has finished its departure. Follow the actual
+                    // pilot ship into orbit, including a Wing Leader loaner.
+                    wingMission::latch(wingLeaderChallenge ? hangar.WingMission() : nullptr);
+                    asteroidsOn = true;
+                    enemiesOn = !asteroidsMode;
+                    ApplyDifficultySpawnSettings();
+                    arcadeFlyby::select(flightDeck, player.starshipType);
+                    arcade3d::prepare(flightDeck);
+                    launchElapsed = 0;
+                    currentScreen = ARCADE_LAUNCH;
+                    break;
+                case Action::None: break;
+            }
+            continue;
+        }
+        if (currentScreen == MAIN_MENU) {
+            // This layout fills the window, including the space outside the playfield.
+            SetMouseOffset(0, 0);
+            SetMouseScale(1, 1);
+            PlayMusic(MusicId::MENU);
+            UpdateLegendaryDraftAudio(false);
+            UpdateBoostAudio(false, false, false, 0);
+            using Action = MainMenu::Action;
+            const Action action = mainMenu.Update(command, width, height);
+            if (action == Action::Quit) break;
+            BeginDrawing();
+            mainMenu.Draw(command, flightDeck, canvas, width, height);
+            present();
+            switch (action) {
+                case Action::Intro:
+                    opening = {};
+                    currentScreen = INTRO;
+                    break;
+                case Action::Campaign: currentScreen = CAMPAIGN; break;
+                case Action::Arcade: openDeck(); break;
+                default: break;
+            }
+            continue;
+        }
         SetMouseOffset(-left, -top);
         SetMouseScale(1.0f / scale, 1.0f / scale);
-        UpdateAudio();
-        Color spaceBlack = (Color){ 15, 15, 20, 255 };
-        Color blueTingedBlack = (Color){ 10, 10, 30, 255 };
-        Color purpleNebula = (Color){ 20, 10, 25, 255 };
-        Color warmDark = (Color){ 18, 12, 10, 255 };
-
         BeginDrawing();
         // Decorative padding only: all gameplay, warnings and mouse input use the canvas.
         ClearBackground({8, 11, 20, 255});
@@ -102,154 +256,192 @@ int main(int argc, char* argv[]) {
                 DrawPixel(x, y, {66, 81, 107, 255});
             }
         }
-        BeginTextureMode(canvas);
-        ClearBackground(spaceBlack);
+        bool leaveFlightDeck = false;
+        if (currentScreen == FLIGHT_DECK) {
+            leaveFlightDeck = flightDeck.Update();
+            flightDeck.RenderPreviews();
+        }
+        auto selectionAction = ShipSelection::Action::None;
+        if (currentScreen == SHIP_SELECTION) {
+            selectionAction = shipSelection.Update();
+            shipSelection.RenderPreviews(flightDeck);
+        }
+        gameCanvas::begin(canvas);
+        ClearBackground({15, 15, 20, 255});
 
+        const bool menuScreen = currentScreen != GAME && currentScreen != ASTEROIDS && currentScreen != FLIGHT_DECK
+            && currentScreen != CAMPAIGN && currentScreen != ARCADE_LAUNCH;
+        if (menuScreen) BeginMode2D({{}, {}, 0.0f, uiScale});
         switch (currentScreen) {
-            case MAIN_MENU:
-            PlayMusic(MusicId::MENU);
-            mainMenu.Update();
-            mainMenu.Draw();
-
-            if (mainMenu.ShouldStartGame()) {
-                shipSelection.SetInitialShip(starshipType);
-                currentScreen = SHIP_SELECTION;
-                mainMenu.startGame = false;
+            case INTRO:
+                PlayMusic(MusicId::MENU);
+                if (opening.DrawFrame(GetFrameTime())) {
+                    mainMenu.IntroFinished();
+                    currentScreen = MAIN_MENU;
+                }
+                break;
+            case CAMPAIGN: {
+                PlayMusic(command.flying() ? MusicId::GAME : MusicId::MENU);
+                const bool setup = command.inSetup();
+                if (command.update(flightDeck)) {
+                    mainMenu.ReturnFromCampaign(command);
+                    currentScreen = MAIN_MENU;
+                } else if (setup && !command.inSetup()) {
+                    mainMenu.RememberSlot(command.slotIndex());
+                }
+                if (auto* profile = command.takeRaiderLaunch()) {
+                    campaign::startRaiderHunt(*profile);
+                    currentScreen = GAME;
+                    game.Draw();
+                } else command.draw(flightDeck);
+                break;
             }
-            if (mainMenu.ShouldOpenCollections()) {
-                currentScreen = COLLECTIONS;
-                mainMenu.collections = false;
-            }
-            if (mainMenu.ShouldOpenHangar()) {
-                currentScreen = HANGAR;
-                mainMenu.hangar = false;
-            }
-            if (mainMenu.ShouldOpenRunHistory()) {
-                currentScreen = RUN_HISTORY;
-                mainMenu.runHistory = false;
-            }
-            if (mainMenu.ShouldOpenSettings()) {
-                currentScreen = SETTINGS;
-                mainMenu.settings = false;
-            }
-            break;
             case SHIP_SELECTION:
-            PlayMusic(MusicId::MENU);
-            shipSelection.Update();
-            shipSelection.Draw();
-        
-            if (ConfirmPressed() && shipSelection.IsCurrentShipUnlocked()) {
-                player.SetStarshipType(shipSelection.GetSelectedShip());
-                runDifficulty = shipSelection.GetDifficulty();
-                ApplyDifficultySpawnSettings();
-                game.InitGame();
-                currentScreen = asteroidsMode ? ASTEROIDS : GAME;
-                SaveGameData();
-            }
-        
-            if (BackPressed()) {
-                mainMenu.startGame = false;
-                asteroidsMode = false;
-                currentScreen = MAIN_MENU;
-            }
-            
-            break;
-        
-            case GAME:
-                PlayMusic(MusicId::GAME);
-                game.Update();
-                game.Draw();
-                if (IsKeyPressed(KEY_BACKSPACE) || game.returnToMainMenu) {
-                    FinalizeRunCredits();
-                    UpdateHighScores();
-                    SaveGameData();
-                    mainMenu.startGame = false;
-                    FinishPlaytestLog(game.victory ? "victory" : "abandoned");
-                    game.returnToMainMenu = false;
-                    currentScreen = MAIN_MENU;
-                }
-                break;
-            case ASTEROIDS:
-                PlayMusic(MusicId::GAME);
-                game.Update();
-                game.Draw();
-                if (IsKeyPressed(KEY_BACKSPACE) || game.returnToMainMenu) {
-                    FinalizeRunCredits();
-                    UpdateHighScores();
-                    SaveGameData();
-                    mainMenu.startGame = false;
+                PlayMusic(MusicId::MENU);
+                shipSelection.Draw();
+                if (selectionAction == ShipSelection::Action::Back) {
                     asteroidsMode = false;
-                    FinishPlaytestLog(game.victory ? "victory" : "abandoned");
-                    game.returnToMainMenu = false;
-                    currentScreen = MAIN_MENU;
+                    wingLeaderChallenge = false;
+                    openDeck();
+                } else if (selectionAction == ShipSelection::Action::Launch) {
+                    runDifficulty = shipSelection.GetDifficulty();
+                    hangar.LaunchFromSelection(shipSelection.GetSelectedShip(), shipSelection.GetWingMission());
+                    currentScreen = OPEN_DECK;
                 }
                 break;
-            case COLLECTIONS:
-            PlayMusic(MusicId::MENU);
-                collections.Update();
-                collections.Draw();
-                if (BackPressed()) {
-                    mainMenu.collections = false;
-                    currentScreen = MAIN_MENU;
-                }
-                break;
-            case HANGAR:
-            PlayMusic(MusicId::MENU);
-                hangar.Update();
-                hangar.Draw();
-                if (BackPressed()) {
+            case ARCADE_LAUNCH:
+                PlayMusic(MusicId::MENU);
+                launchElapsed += std::min(.1f, GetFrameTime());
+                arcadeFlyby::drawLaunch(launchElapsed);
+                // Start the flight clock, radio and log only after the flyby.
+                if (launchElapsed >= arcadeFlyby::duration || SkipLaunchPressed(launchElapsed)) {
+                    game.InitGame();
+                    currentScreen = asteroidsMode ? ASTEROIDS : GAME;
                     SaveGameData();
-                    mainMenu.hangar = false;
-                    currentScreen = MAIN_MENU;
+                }
+                break;
+            case GAME:
+            case ASTEROIDS:
+                game.Update();
+                if (enemiesOn && !asteroidsMode) {
+                    auto cue = score::forWave(GetEnemyWave(), campaign::raiderHuntActive(), wingLeaderChallenge,
+                                              GetRiftEncounterStatus(), game.cardDraftOpen,
+                                              player.ship.allegiance, GetRiftRival());
+                    if (game.gameOver) cue.part = score::Part::Clear;
+                    PlayRiftMusic(cue, !game.gameOver && game.pauseMenuOpen);
+                } else PlayMusic(MusicId::GAME);
+                if (campaign::raiderHuntActive()) {
+                    const bool done = campaign::updateRaiderOutcome(GetFrameTime());
+                    game.Draw();
+                    if (done) {
+                        command.finishRaiderHunt(campaign::endRaiderHunt(game.returnToMainMenu));
+                        currentScreen = CAMPAIGN;
+                    }
+                    break;
+                }
+                if (game.finalMoments == Game::FinalMoments::Requested) {
+                    // The debrief stays live underneath the replay. Never substitute
+                    // another recording if this flight was moved or removed.
+                    if (replay.openDeath(PlaytestLogPath())) {
+                        currentScreen = FINAL_MOMENTS;
+                        game.finalMoments = Game::FinalMoments::Ready;
+                    } else {
+                        game.finalMoments = Game::FinalMoments::Unavailable;
+                    }
+                }
+                if (!game.returnToMainMenu) game.Draw();
+                else {
+                    FinalizeRunCredits();
+                    UpdateHighScores();
+                    asteroidsMode = false;
+                    wingLeaderChallenge = false;
+                    FinishPlaytestLog(game.victory ? "victory" : "abandoned");
+                    StopRadioVoice();
+                    game.returnToMainMenu = false;
+                    openDeck(true);
+                    SaveGameData();
+                }
+                break;
+            case FLIGHT_DECK:
+                PlayMusic(MusicId::MENU);
+                flightDeck.Draw();
+                if (leaveFlightDeck) {
+                    if (inShipyard) {
+                        const int picked = flightDeck.PickedShip();
+                        if (IsShipUnlocked(picked)) {
+                            player.SetStarshipType(picked);
+                            SaveGameData();
+                        }
+                        inShipyard = false;
+                        openDeck();
+                    } else currentScreen = MAIN_MENU;
                 }
                 break;
             case RUN_HISTORY:
-            PlayMusic(MusicId::MENU);
+                PlayMusic(MusicId::MENU);
                 runHistoryScreen.Update();
                 runHistoryScreen.Draw();
-                if (BackPressed()) {
-                    mainMenu.runHistory = false;
-                    currentScreen = MAIN_MENU;
-                }
+                if (BackPressed() || runHistoryScreen.BackClicked()) openDeck();
                 break;
-            case SETTINGS:
-            PlayMusic(MusicId::MENU);
-                settings.Update();
-                settings.Draw();
-                if (BackPressed()) {
-                    SaveGameData();
-                    mainMenu.settings = false;
-                    currentScreen = MAIN_MENU;
-                }
-                break;
+            case OPEN_DECK:
+            case FINAL_MOMENTS:
+            case COSMOX:
+            case MAIN_MENU: break; // Drawn at the native window size above.
         }
+        if (menuScreen) EndMode2D();
 
         const bool inFlight = (currentScreen == GAME || currentScreen == ASTEROIDS)
-            && !game.pauseMenuOpen && !game.cardDraftOpen && !game.gameOver;
-        UpdateLegendaryDraftAudio(currentScreen == GAME && game.cardDraftOpen && IsLegendaryDraftOpen());
-        UpdateBoostAudio(inFlight, player.isBoosting, player.ship.boostStaller,
-            player.ship.maxBoost > 0.0f ? player.ship.boostTimer / player.ship.maxBoost : 0.0f);
+            && !game.pauseMenuOpen && !game.cardDraftOpen && !game.gameOver && !game.InVictorySequence();
+        const bool showDraft = (currentScreen == GAME || currentScreen == ASTEROIDS)
+            && game.cardDraftOpen && !game.pauseMenuOpen && !game.gameOver && !game.InVictorySequence();
+        UpdateLegendaryDraftAudio(showDraft && IsLegendaryDraftOpen());
+        if (currentScreen == GAME || currentScreen == ASTEROIDS)
+            PauseRadioVoice(game.pauseMenuOpen || (game.cardDraftOpen && !game.InVictorySequence()));
+        if (currentScreen == CAMPAIGN) command.updateAudio();
+        else UpdateBoostAudio(inFlight, player.isBoosting, player.ship.boostStaller,
+            player.ship.maxBoost > 0.0f ? player.ship.boostTimer / GetEffectiveBoostCapacity() : 0.0f);
         EndTextureMode();
         DrawTexturePro(canvas.texture,
-            {0.0f, 0.0f, float(screenWidth), -float(screenHeight)},
+            {0.0f, 0.0f, float(canvas.texture.width), -float(canvas.texture.height)},
             {float(left), float(top), screenWidth * scale, screenHeight * scale},
             {0.0f, 0.0f}, 0.0f, WHITE);
-        if ((currentScreen == GAME || currentScreen == ASTEROIDS) && game.cardDraftOpen) {
+        if (showDraft) {
             // Draw after the point-filtered gameplay canvas so card text isn't enlarged twice.
             BeginScissorMode(left, top, int(screenWidth * scale), int(screenHeight * scale));
-            BeginMode2D({{float(left), float(top)}, {0.0f, 0.0f}, 0.0f, scale});
-            DrawCardDraft();
-            EndMode2D();
+            const Camera2D ui{{float(left), float(top)}, {}, 0.0f, scale * uiScale};
+            if (riftGear::choice.open()) {
+                riftGear::drawFusionChoice(flightDeck, ui);
+            } else {
+                BeginMode2D(ui);
+                DrawCardDraft();
+                EndMode2D();
+            }
             EndScissorMode();
         }
-        EndDrawing();
+        present();
     }
-    SaveGameData();
+    if (campaign::raiderHuntActive()) {
+        // A closed window during the explosion is still a completed contract.
+        if (game.gameOver) command.finishRaiderHunt(campaign::endRaiderHunt(false));
+        else campaign::endRaiderHunt(true);
+    }
+    if (arcadeEntered) SaveGameData();
+    workshop.Unload();
+    hangar.Unload();
     CloseAudio();
+    shipSelection.UnloadPreviews();
+    mainMenu.Unload();
+    command.unload();
+    arcadeFlyby::unload();
+    arcade3d::unload();
+    flightDeck.Unload();
     UnloadArcadeFont();
+    UnloadStarTexture();
+    waveSky::unload();
+    UnloadEffectTextures();
     UnloadAllTextures();
     UnloadRenderTexture(canvas);
-    FinishPlaytestLog(game.victory ? "victory" : "exit");
+    FinishPlaytestLog(currentScreen != CAMPAIGN && game.victory ? "victory" : "exit");
     CloseWindow();
     return 0;
 }

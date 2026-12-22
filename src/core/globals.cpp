@@ -10,21 +10,16 @@ ShipSelection shipSelection;
 
 int starshipType = 0; // Default starship type
 
-const int screenWidth = 1440;
-const int screenHeight = 810;
-
-const int gameWidth = screenWidth;
-const int gameHeight = screenHeight;
-
 // ASTEROIDS
 bool asteroidsMode = false;
+bool wingLeaderChallenge = false;
 bool asteroidsOn = true;
 float asteroidSpawnInterval = 5.0f;
 float asteroidSpawnTimer = 0.0f;
 
 // ENEMIES
 bool enemiesOn = false;
-float enemySpawnInterval = 7.0f;
+float enemySpawnInterval = rift::baseSpawnInterval;
 float enemySpawnTimer = 0.0f;
 int maxActiveEnemies = 10;
 
@@ -37,6 +32,7 @@ bool debugging = false;
 #endif
 bool enemyDebugging = false;
 bool directionPointerOn = true;
+bool showFps = false;
 float debugTimer = 0;
 
 // AUDIO

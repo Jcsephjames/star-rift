@@ -1,6 +1,8 @@
 #ifndef GLOBALS_H
 #define GLOBALS_H
 #include <raylib.h>
+#include "playfield.hpp"
+#include "riftCombat.hpp"
 #include <vector>
 #include "player.hpp"
 #include "game.hpp"
@@ -19,18 +21,11 @@ extern ShipSelection shipSelection;
 
 extern int starshipType;
 
-extern std::vector<Laser> lasers;
-
-extern const int screenWidth;
-extern const int screenHeight;
-
-extern const int gameWidth;
-extern const int gameHeight;
-
-#define SPAWN_RATE_BOOST 1.3f
+inline constexpr float SPAWN_RATE_BOOST = rift::spawnRateBoost;
 
 // ASTEROIDS
 extern bool asteroidsMode;
+extern bool wingLeaderChallenge;
 extern bool asteroidsOn;
 extern float asteroidSpawnInterval;
 extern float asteroidSpawnTimer;
@@ -45,8 +40,8 @@ extern int maxActiveEnemies;
 // SETTINGS
 extern bool debugging;
 extern bool enemyDebugging;
-inline constexpr bool yWrapping = true;
 extern bool directionPointerOn;
+extern bool showFps;
 extern float debugTimer;
 
 // AUDIO
@@ -65,9 +60,6 @@ extern bool shipUnlocked[MAX_SHIPS];
 extern int shipHighScores[MAX_SHIPS];
 extern float shipPlayTime[MAX_SHIPS];
 extern int shipKills[MAX_SHIPS];
-
-// Scale translation without changing steering, weapon timing or impact damage.
-inline constexpr float WORLD_TRAVEL_SPEED_SCALE = 0.90f;
 
 Vector2 WrapPosition(const Vector2& pos, float gameWidth, float gameHeight);
 
