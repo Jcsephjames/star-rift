@@ -1,3 +1,44 @@
+void checkAcademyDrafts() {
+    using namespace riftGear;
+    auto choose=[](int input) {
+        key=input;
+        UpdateCardDraft();
+        key=KEY_NULL;
+    };
+    academy::lesson=academy::Salvage;
+    game.InitGame();
+    AddScrap(3*GetNextDraftScrapTarget());
+    assert(game.cardDraftOpen && !academy::upgradeChosen);
+    now+=1;
+    choose(KEY_FIVE);
+    assert(game.cardDraftOpen && !academy::upgradeChosen);
+    choose(KEY_FOUR);
+    assert(academy::upgradeChosen && level(Kind::Repair)==1 && !game.cardDraftOpen);
+    academy::upgradeChosen=false;
+
+    academy::lesson=academy::Engineering;
+    game.InitGame();
+    assert(ApplyRunUpgrade(id(Kind::Shield),UpgradeRarity::COMMON));
+    const auto before=fusionDiscoveries;
+    const int target=GetNextDraftScrapTarget();
+    OpenAcademyFusionDraft();
+    now+=1;
+    choose(KEY_TWO);
+    assert(game.cardDraftOpen && !choice.open());
+    choose(KEY_ONE);
+    assert(choice.recipe==Fusion::Juggernaut);
+    choose(KEY_RIGHT);
+    assert(!choice.keep);
+    choose(KEY_ENTER);
+    assert(choice.playing() && fused(Fusion::Juggernaut) && fusionDiscoveries==before);
+    for (int t=0;t<30;++t) choose(KEY_NULL);
+    choose(KEY_ENTER);
+    assert(!game.cardDraftOpen && !IsCardDraftOpen());
+    assert(!currentRun.draftScrap && GetNextDraftScrapTarget()==target);
+    academy::lesson=academy::count;
+    std::puts("Academy salvage choice and free Juggernaut training without discoveries passed");
+}
+
 // Drive the real guaranteed equipment pick through the shuffle bag. Keeping
 // one known part between rolls avoids a special draft override in production.
 void checkFusionChoice() {
@@ -5,6 +46,7 @@ void checkFusionChoice() {
     cardsEnabled=enemiesOn=true;
     asteroidsMode=asteroidsOn=wingLeaderChallenge=false;
     player.SetStarshipType(kestrel.id);
+    checkAcademyDrafts();
     auto press=[](int input) { button=input; frame(); button=-1; };
     auto offer=[](Fusion f,bool reverse=false) {
         game.InitGame();

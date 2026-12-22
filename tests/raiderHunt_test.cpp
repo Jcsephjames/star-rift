@@ -1,3 +1,4 @@
+#include "academy.hpp"
 #include "riftTraps.hpp"
 #include "fusionCombat.hpp"
 #include "factionPassives.hpp"

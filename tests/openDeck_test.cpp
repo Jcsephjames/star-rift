@@ -1,5 +1,6 @@
 // Run from the isolated directory created by tests/run_open_deck.sh.
 #include "arcadeHangar.hpp"
+#include "academy.hpp"
 #include "arcadeCosmox.hpp"
 #include "arcadeText.hpp"
 #include "campaignFaction.hpp"
@@ -449,9 +450,24 @@ int main() {
     EndDrawing();
     assert(hull.materials[0].shader.id==shader);
     shipSelection.UnloadPreviews();
+    // Enter the Academy from an accepted posting. Training starts immediately,
+    // and returning to a lesson must not rotate the offer or reassign the gate.
+    const auto assignedDifficulty=runDifficulty;
+    academy::completedLessons=1u<<academy::FirstFlight;
     assert(frame(KEY_D)==A::None && frame(KEY_ENTER)==A::None);
-    assert(frame(KEY_DOWN)==A::None && frame(KEY_ESCAPE)==A::None);
-    assert(home.SelectedFlight()==Flight::WingLeader);
+    assert(frame(KEY_DOWN)==A::None && frame(KEY_ENTER)==A::None);
+    assert(home.SelectedLesson()==academy::Evasive);
+    assert(terminalPress({990,486})==A::Train && home.SelectedLesson()==academy::Engineering);
+    home.OpenAcademy(0,home.SelectedLesson());frame();
+    assert(frame(0,down)==A::None && frame(0,accept)==A::Train && home.SelectedLesson()==academy::Final);
+    home.OpenAcademy(0,academy::Final);frame();
+    assert(frame(KEY_DOWN)==A::None && frame(KEY_ENTER)==A::Train && home.SelectedLesson()==academy::FirstFlight);
+    home.OpenAcademy(0,academy::FirstFlight);frame();
+    assert(frame(0,back)==A::None);
+    assert(terminalPress({990,503})==A::None && home.SelectedLesson()==academy::Evasive);
+    assert(terminalPress({1205,95})==A::None && frame(KEY_ESCAPE)==A::None);
+    assert(home.SelectedFlight()==Flight::WingLeader && home.WingMission()==firstMission);
+    assert(home.SelectedShip()==0 && runDifficulty==assignedDifficulty && !riftGear::cardsEnabled);
     assert(frame(KEY_ESCAPE)==A::Back);
 
     // A real landing rotates the offer and restores the previous regular flight.
@@ -539,7 +555,9 @@ int main() {
     frame(KEY_RIGHT);settle();
     assert(home.SelectedShip()==1 && starshipType==1);
     SaveGameData();
+    academy::completedLessons=0;
     LoadGameData();
+    assert(academy::completedLessons==(1u<<academy::FirstFlight));
     assert(starshipType==1 && IsShipUnlocked(1) && playerCredits==123);
     assert(arcadeCosmox::profile.owns(1) && arcadeCosmox::equipped(0)->exhaust==1);
     assert(arcadeCosmox::nickname(0)=="A" && !arcadeCosmox::equipped(1));
