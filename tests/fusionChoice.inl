@@ -5,8 +5,7 @@ void checkAcademyDrafts() {
         UpdateCardDraft();
         key=KEY_NULL;
     };
-    academy::lesson=academy::Salvage;
-    game.InitGame();
+    academy::start(academy::Salvage);
     AddScrap(3*GetNextDraftScrapTarget());
     assert(game.cardDraftOpen && !academy::upgradeChosen);
     now+=1;
@@ -14,11 +13,8 @@ void checkAcademyDrafts() {
     assert(game.cardDraftOpen && !academy::upgradeChosen);
     choose(KEY_FOUR);
     assert(academy::upgradeChosen && level(Kind::Repair)==1 && !game.cardDraftOpen);
-    academy::upgradeChosen=false;
-
-    academy::lesson=academy::Engineering;
-    game.InitGame();
-    assert(ApplyRunUpgrade(id(Kind::Shield),UpgradeRarity::COMMON));
+    academy::start(academy::Engineering);
+    assert(!academy::upgradeChosen && level(Kind::Shield)==1);
     const auto before=fusionDiscoveries;
     const int target=GetNextDraftScrapTarget();
     OpenAcademyFusionDraft();
@@ -35,7 +31,7 @@ void checkAcademyDrafts() {
     choose(KEY_ENTER);
     assert(!game.cardDraftOpen && !IsCardDraftOpen());
     assert(!currentRun.draftScrap && GetNextDraftScrapTarget()==target);
-    academy::lesson=academy::count;
+    academy::leave();
     std::puts("Academy salvage choice and free Juggernaut training without discoveries passed");
 }
 

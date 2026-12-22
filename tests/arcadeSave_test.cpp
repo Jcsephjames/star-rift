@@ -1,4 +1,5 @@
 #include "campaignFaction.hpp"
+#include "academy.hpp"
 #include "arcadeEquipment.hpp"
 #include "arcadeCosmox.hpp"
 #include <filesystem>
@@ -203,6 +204,7 @@ int main() {
     assert(riftGear::cardsEnabled);
     assert(ArcadeModelsEnabled()==defaultArcadeModels);
     assert(riftGear::fusionDiscoveries.none());
+    assert(academy::completedLessons == 0);
     assert(!showFps);
     assert(CountUnlockedShips() == 5 && IsShipUnlocked(campaign::lifelineId));
     assert(IsShipUnlocked(campaign::shrike.id) && IsShipUnlocked(campaign::magpie.id));
@@ -218,13 +220,17 @@ int main() {
     showFps = true;
     arcadeModels = false;
     riftGear::cardsEnabled = false;
+    academy::completedLessons = (1u << academy::FirstFlight) | (1u << academy::Final);
     SaveGameData();
+    academy::completedLessons = 0;
     showFps = false;
     arcadeModels = true;
     riftGear::cardsEnabled = true;
     arcade::loadouts = {};
     LoadGameData();
     assert(showFps);
+    assert(academy::completed(academy::FirstFlight) && academy::completed(academy::Final));
+    assert(!academy::completed(academy::Engineering));
     assert(shipStyle==ShipStyle::Modern && !ArcadeModelsEnabled());
     assert(!riftGear::cardsEnabled);
     assert(starshipType == 5 && IsShipUnlocked(5) && !IsShipUnlocked(6));
@@ -239,6 +245,7 @@ int main() {
                            "riftRunHistory1=8|2|5|16|25.0|70|1|30:2,17:1|1\n";
     LoadGameData();
     assert(!showFps); // Saves predating the counter still start with a clean HUD.
+    assert(!academy::completedLessons);
     assert(ArcadeModelsEnabled()==defaultArcadeModels);
     assert(GetRiftRunHistoryEntry(0)->kills == 22 && !GetRiftRunHistoryEntry(0)->peakMultiplier);
     assert(GetRiftRunHistoryEntry(0)->bossHistory.bosses.empty() && !GetRiftBossRecord("Dispatch"));
