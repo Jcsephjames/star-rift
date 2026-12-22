@@ -478,6 +478,17 @@ float GetEffectiveMusicVolume() {
     return masterVolume * musicVolume;
 }
 
+MusicPlayback GetBackgroundMusic() {
+    if (currentMusic==MusicId::COUNT || !IsAudioDeviceReady()) return {};
+    const int i=int(currentMusic);
+    const auto state=GetEffectiveMusicVolume()>0 ? MusicPlayback::Playing : MusicPlayback::Muted;
+    if (musicLoaded[i] && IsMusicStreamPlaying(musicTracks[i])) {
+        return {MusicTitle(currentMusic),state,GetMusicTimePlayed(musicTracks[i]),GetMusicTimeLength(musicTracks[i])};
+    }
+    if (ambientLoaded[i] && IsSoundPlaying(ambientLoops[i])) return {"Ambience",state};
+    return {};
+}
+
 // Balance the source recordings before applying the shared slider gains.
 // In particular, the repeating weapons overlap each other and the engine.
 static float EffectTrim(SfxId id) {
