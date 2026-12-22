@@ -278,6 +278,14 @@ Two members of your fleet [walk around the landing pad](concepts/crew-design/han
 
 On PS Vita, Rift Fight and Asteroids use 20% zoom. A faint blue line marks the edge of the arena. The camera stops there while your ship can keep flying. Cross the line and your ship and camera move to the opposite side. Shots keep travelling beyond the visible area until they hit something, reach their range limit or leave the arena.
 
+### Flight Academy
+
+Open the **Command Terminal** on the right of the Arcade hangar and select **Flight Academy**. Choose any of the six missions to launch straight into a loaner Cinder Kestrel. Your ship and Launch Bay assignment stay on the deck.
+
+Practise turning and wrapping in **First Flight**, then learn how to dodge and recharge in **Evasive Manoeuvres**. **Target Practice** marks a firing lane behind an unarmed fighter. **Salvage Operations** takes you from a damaged hull to your first scrap draft. In **Engineering Trial**, combine Impact Shield with Orbital Blades and try Juggernaut. **Final Examination** is a solo duel against Lt. Elias Krail.
+
+After a lesson, retry it, continue to the next one or return to the Academy. Pause with **Esc / Start** to leave early. Your Arcade profile saves completed lessons. Training earns no credits, scores, ship records or fusion discoveries.
+
 ### Rift Fight equipment cards
 
 On [ship selection](docs/arcade/faction-passives.png), use **X** (**Square** on Vita) or **Tab** to change faction and **Left / Right** to browse ships. Press **LB / RB** (**L / R** on Vita), press **P**, or click the panel below the stats to switch between [faction bonuses](docs/arcade/factions.md) and [ship details](docs/arcade/ship-passives.png). Both apply together. Switching the display keeps your selected ship and flight.
@@ -657,6 +665,8 @@ Select a station with the D-pad and confirm with **A**, or click its doorway. **
 **Play a song.** Select a title in [Songs](concepts/flight-deck/crew-hall/jukebox.png) to play it. Select it again to pause. The bottom bar controls whatever is playing while you browse. Drag the timeline or select it and move left or right in five-second steps. The four Starfighter themes also have an original recording and three faction arrangements under **Version**. Defeat each museum commander's ship in Rift Fight to unlock their boss cut.
 
 **Make a playlist.** Highlight a song and choose **Add to Playlist A** or **Add to Playlist B** beside the list. Open the playlist and select a track to play the list in order on repeat. You can also save favourites or choose a song as your hangar music.
+
+**Now Playing.** The [left hangar screen](concepts/flight-deck/now-playing.png), opposite Personal Best, shows the current song and playback progress. It follows playlist changes and shows your saved mix names. On the [main menu](docs/main-menu-music.png), look for the cassette in the corner of the live preview.
 
 **Mix four songs.** Open the [Mixer](concepts/flight-deck/crew-hall/jukebox-mixer.png) and [select a cassette](concepts/flight-deck/crew-hall/jukebox-tapes.png) to choose its song and instrument. Try Slipstream for melody, Rivet Line for bass, Afterburn for guitar and Jukebox Song for drums. Each slot has its own volume slider. **EQ & mute** opens the tone, mute, solo and reset controls. The mixer saves your choices separately from normal playback.
 
