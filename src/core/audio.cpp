@@ -1,5 +1,6 @@
 #include "audio.hpp"
 #include "globals.hpp"
+#include "score.hpp"
 #include <cmath>
 #include <atomic>
 #include <cstring>
@@ -14,6 +15,11 @@ static void FillLegendaryDraftAudio(void* output, unsigned int frames) {
     static float gain = 0.0f;
     const float target = legendaryDraftTarget.load(std::memory_order_relaxed);
     auto* samples = static_cast<short*>(output);
+    // Avoid four sine evaluations per sample for the entire time the draft is closed.
+    if (target == 0.0f && gain < 0.0001f) {
+        std::memset(samples, 0, frames * sizeof(short));
+        return;
+    }
     for (unsigned int i = 0; i < frames; ++i) {
         gain += (target - gain) * 0.001f;
         const float phase = 2.0f * PI * float(cursor) / SAMPLE_RATE;
@@ -24,10 +30,6 @@ static void FillLegendaryDraftAudio(void* output, unsigned int frames) {
     }
 }
 
-void UpdateLegendaryDraftAudio(bool active) {
-    legendaryDraftTarget.store(active ? 0.085f * GetEffectiveSfxVolume() : 0.0f,
-        std::memory_order_relaxed);
-}
 static std::atomic<float> boostTargetHz{0.0f};
 static bool boostWasStalled = false;
 
@@ -57,9 +59,36 @@ static Sound ambientLoops[(int)MusicId::COUNT] = {};
 static bool ambientLoaded[(int)MusicId::COUNT] = {};
 
 static MusicId currentMusic = MusicId::COUNT;
+static score::Player riftScore;
+
+// Raylib mixes into interleaved stereo floats. Keep normal levels linear,
+// then soften only overlapping peaks with the same gain in both channels.
+static void ProtectMix(void* output, unsigned int frames) {
+    auto* samples = static_cast<float*>(output);
+    constexpr float knee = 0.78f, headroom = 0.14f;
+    for (unsigned int i = 0; i < 2 * frames; i += 2) {
+        const float peak = fmaxf(fabsf(samples[i]), fabsf(samples[i + 1]));
+        if (peak <= knee) continue;
+        const float excess = peak - knee;
+        const float gain = (knee + headroom * excess / (headroom + excess)) / peak;
+        samples[i] *= gain;
+        samples[i + 1] *= gain;
+    }
+}
+
 static float laserSfxCooldown = 0.0f;
 static float impactSfxCooldown = 0.0f;
+static float carrierSfxCooldown = 0.0f;
 static float draftDuckTime = 0.0f;
+static Sound radioVoice{};
+static bool radioPaused = false;
+static float radioDuck = 0.0f;
+// Wing leaders speak during live fire. Preserve the quieter inflections in
+// their recordings by making space in the mix for the length of the call.
+struct RadioLevels { float voice, effectsDuck, musicDuck; };
+static constexpr RadioLevels standardRadio{.50f, .40f, .48f};
+static constexpr RadioLevels wingRadio{.65f, .61f, .66f};
+static RadioLevels radioLevels = standardRadio;
 
 static const char* SFX_PATHS[(int)SfxId::COUNT] = {
     "assets/audio/laser_fire.wav",
@@ -81,6 +110,8 @@ static const char* SFX_PATHS[(int)SfxId::COUNT] = {
     "assets/audio/boost_stall.wav",
     nullptr, // Use the procedural Death Star charge cue.
     nullptr, nullptr, nullptr,
+    nullptr, // Use the procedural enemy bomb tick.
+    nullptr, // Escort rocket ignition.
 };
 
 static const char* MUSIC_PATHS[(int)MusicId::COUNT] = {
@@ -95,6 +126,7 @@ static Wave MakeProceduralWave(int sampleCount, float duration, float (*sampleFn
     wave.sampleSize = 16;
     wave.channels = 1;
     wave.data = MemAlloc((unsigned int)sampleCount * sizeof(short));
+    if (!wave.data) return {};
 
     short* samples = (short*)wave.data;
     for (int i = 0; i < sampleCount; i++) {
@@ -351,6 +383,33 @@ static Wave GenBoostStall() {
     return wave;
 }
 
+static Wave GenEnemyBombTickWave() {
+    constexpr float length = 0.06f;
+    return MakeProceduralWave(int(SAMPLE_RATE * length), length, [](float t, float duration) {
+        const float envelope = fminf(1.0f, t / 0.002f) * expf(-75.0f * t) * (1.0f - t / duration);
+        return envelope * (0.46f * sinf(2.0f * PI * 1100.0f * t)
+                         + 0.22f * sinf(2.0f * PI * 2370.0f * t));
+    });
+}
+
+static Wave GenCarrierLaunchWave() {
+    constexpr float length = .26f;
+    Wave wave = MakeProceduralWave(int(SAMPLE_RATE*length),length,[](float,float) { return 0.f; });
+    auto* samples = static_cast<short*>(wave.data);
+    unsigned noise = 0x247619u;
+    float air=0;
+    for (unsigned i=0;i<wave.frameCount;++i) {
+        const float t=float(i)/SAMPLE_RATE;
+        noise=noise*1664525u+1013904223u;
+        const float hiss=float(noise>>8)/8388608.f-1.f;
+        air+=(hiss-air)*.17f;
+        const float motor=sinf(2*PI*(204*t-320*t*t));
+        const float envelope=fminf(1.f,t/.006f)*expf(-10*t)*(1.f-t/length);
+        samples[i]=short(32767*envelope*(.36f*motor+.51f*air+.11f*hiss));
+    }
+    return wave;
+}
+
 static Wave (*PROCEDURAL_GENERATORS[(int)SfxId::COUNT])() = {
     GenLaserFireWave,
     GenEnemyLaserFireWave,
@@ -373,6 +432,8 @@ static Wave (*PROCEDURAL_GENERATORS[(int)SfxId::COUNT])() = {
     GenCardDraftMoveWave,
     GenLegendaryDraftOpenWave,
     GenLegendaryDraftMoveWave,
+    GenEnemyBombTickWave,
+    GenCarrierLaunchWave,
 };
 
 static void LoadSfx(SfxId id) {
@@ -381,12 +442,13 @@ static void LoadSfx(SfxId id) {
 
     if (SFX_PATHS[idx] && FileExists(SFX_PATHS[idx])) {
         sfx[idx] = LoadSound(SFX_PATHS[idx]);
-    } else {
+    }
+    if (!IsSoundValid(sfx[idx])) {
         Wave wave = PROCEDURAL_GENERATORS[idx]();
         sfx[idx] = LoadSoundFromWave(wave);
         UnloadWave(wave);
     }
-    sfxLoaded[idx] = true;
+    sfxLoaded[idx] = IsSoundValid(sfx[idx]);
 }
 
 static void LoadMusicTrack(MusicId id) {
@@ -395,13 +457,15 @@ static void LoadMusicTrack(MusicId id) {
 
     if (FileExists(MUSIC_PATHS[idx])) {
         musicTracks[idx] = LoadMusicStream(MUSIC_PATHS[idx]);
-        musicLoaded[idx] = true;
-    } else {
-        Wave wave = (id == MusicId::MENU) ? GenMenuAmbientWave() : GenGameAmbientWave();
-        ambientLoops[idx] = LoadSoundFromWave(wave);
-        UnloadWave(wave);
-        ambientLoaded[idx] = true;
+        musicLoaded[idx] = IsMusicValid(musicTracks[idx]) && IsAudioStreamValid(musicTracks[idx].stream);
+        if (musicLoaded[idx]) return;
+        UnloadMusicStream(musicTracks[idx]);
+        musicTracks[idx] = {};
     }
+    Wave wave = (id == MusicId::MENU) ? GenMenuAmbientWave() : GenGameAmbientWave();
+    ambientLoops[idx] = LoadSoundFromWave(wave);
+    UnloadWave(wave);
+    ambientLoaded[idx] = IsSoundValid(ambientLoops[idx]);
 }
 
 float GetEffectiveSfxVolume() {
@@ -414,26 +478,101 @@ float GetEffectiveMusicVolume() {
     return masterVolume * musicVolume;
 }
 
+// Balance the source recordings before applying the shared slider gains.
+// In particular, the repeating weapons overlap each other and the engine.
+static float EffectTrim(SfxId id) {
+    switch (id) {
+        case SfxId::LASER_FIRE:
+        case SfxId::WAVE_ANNOUNCE: return 0.50f;
+        case SfxId::ENEMY_LASER_FIRE:
+        case SfxId::EXPLOSION_SMALL: return 0.44f;
+        case SfxId::EXPLOSION_LARGE: return 0.58f;
+        case SfxId::SHIP_EXPLOSION: return 0.54f;
+        case SfxId::PLAYER_HIT: return 0.72f;
+        case SfxId::HEALTH_PICKUP:
+        case SfxId::CARD_DRAFT_OPEN:
+        case SfxId::LEGENDARY_DRAFT_OPEN:
+        case SfxId::BOSS_CHARGE: return 0.80f;
+        case SfxId::MENU_CONFIRM: return 0.62f;
+        case SfxId::EMP_PULSE: return 0.65f;
+        default: return 1.0f;
+    }
+}
+
+static float VoiceVolume() {
+    return radioLevels.voice * GetEffectiveSfxVolume();
+}
+
+// Keep only the current transmission decoded. A new call replaces even a paused one.
+void StopRadioVoice() {
+    if (IsSoundValid(radioVoice)) UnloadSound(radioVoice);
+    radioVoice = {};
+    radioPaused = false;
+}
+
+void PlayRadioVoice(const char* path, RadioMix mix) {
+    StopRadioVoice();
+    if (GetEffectiveSfxVolume() <= 0 || !IsAudioDeviceReady() || !path || !FileExists(path)) return;
+    radioVoice = LoadSound(path);
+    if (!IsSoundValid(radioVoice)) return;
+    radioLevels = mix == RadioMix::WingLeader ? wingRadio : standardRadio;
+    SetSoundVolume(radioVoice, VoiceVolume());
+    PlaySound(radioVoice);
+}
+
+void PauseRadioVoice(bool paused) {
+    if (paused == radioPaused || !IsSoundValid(radioVoice)) return;
+    if (paused) {
+        if (!IsSoundPlaying(radioVoice)) return;
+        PauseSound(radioVoice);
+    } else {
+        SetSoundVolume(radioVoice, VoiceVolume());
+        ResumeSound(radioVoice);
+    }
+    radioPaused = paused;
+}
+
+static float EffectsVolume() {
+    return GetEffectiveSfxVolume() * (1.0f - radioLevels.effectsDuck * radioDuck);
+}
+
+void UpdateLegendaryDraftAudio(bool active) {
+    if (!IsAudioStreamValid(legendaryDraftStream)) return;
+    // Fade the oscillator in and out, but apply mute and slider changes
+    // immediately to the whole stream, including the trailing hum.
+    SetAudioStreamVolume(legendaryDraftStream, EffectsVolume());
+    legendaryDraftTarget.store(active ? 0.085f : 0.0f, std::memory_order_relaxed);
+}
+
+static float MusicVolume() {
+    const float draftDuck = fminf(1.0f, draftDuckTime / 0.27f);
+    return GetEffectiveMusicVolume() * (1.0f - fmaxf(.48f * draftDuck, radioLevels.musicDuck * radioDuck));
+}
+
 void InitAudio() {
     InitAudioDevice();
-    if (IsAudioDeviceReady()) {
-        legendaryDraftStream = LoadAudioStream(SAMPLE_RATE, 16, 1);
-        if (IsAudioStreamValid(legendaryDraftStream)) {
-            SetAudioStreamCallback(legendaryDraftStream, FillLegendaryDraftAudio);
-            PlayAudioStream(legendaryDraftStream);
-        }
-        boostStream = LoadAudioStream(SAMPLE_RATE, 16, 1);
-        if (IsAudioStreamValid(boostStream)) {
-            SetAudioStreamCallback(boostStream, FillBoostAudio);
-            PlayAudioStream(boostStream);
-        }
+    if (!IsAudioDeviceReady()) return;
+    AttachAudioMixedProcessor(ProtectMix);
+    legendaryDraftStream = LoadAudioStream(SAMPLE_RATE, 16, 1);
+    if (IsAudioStreamValid(legendaryDraftStream)) {
+        SetAudioStreamCallback(legendaryDraftStream, FillLegendaryDraftAudio);
+        PlayAudioStream(legendaryDraftStream);
+    }
+    boostStream = LoadAudioStream(SAMPLE_RATE, 16, 1);
+    if (IsAudioStreamValid(boostStream)) {
+        SetAudioStreamCallback(boostStream, FillBoostAudio);
+        PlayAudioStream(boostStream);
     }
 
     for (int i = 0; i < (int)SfxId::COUNT; i++) {
         LoadSfx((SfxId)i);
-        SetSoundVolume(sfx[i], GetEffectiveSfxVolume());
+        if (sfxLoaded[i]) SetSoundVolume(sfx[i], EffectsVolume() * EffectTrim((SfxId)i));
     }
 
+#if defined(STAR_RIFT_VITA) || defined(__vita__)
+    // Leave enough buffered music for slow frames during scene transitions.
+    SetAudioStreamBufferSizeDefault(4096);
+#endif
     for (int i = 0; i < (int)MusicId::COUNT; i++) {
         LoadMusicTrack((MusicId)i);
         if (musicLoaded[i]) {
@@ -445,7 +584,12 @@ void InitAudio() {
 }
 
 void CloseAudio() {
+    if (!IsAudioDeviceReady()) return;
+    StopRadioVoice();
+    radioDuck = 0.0f;
+    draftDuckTime = 0.0f;
     StopMusic();
+    DetachAudioMixedProcessor(ProtectMix);
     UpdateLegendaryDraftAudio(false);
     if (IsAudioStreamValid(legendaryDraftStream)) UnloadAudioStream(legendaryDraftStream);
     legendaryDraftStream = {};
@@ -457,6 +601,7 @@ void CloseAudio() {
     for (int i = 0; i < (int)SfxId::COUNT; i++) {
         if (sfxLoaded[i]) {
             UnloadSound(sfx[i]);
+            sfx[i] = {};
             sfxLoaded[i] = false;
         }
     }
@@ -464,10 +609,12 @@ void CloseAudio() {
     for (int i = 0; i < (int)MusicId::COUNT; i++) {
         if (musicLoaded[i]) {
             UnloadMusicStream(musicTracks[i]);
+            musicTracks[i] = {};
             musicLoaded[i] = false;
         }
         if (ambientLoaded[i]) {
             UnloadSound(ambientLoops[i]);
+            ambientLoops[i] = {};
             ambientLoaded[i] = false;
         }
     }
@@ -476,21 +623,33 @@ void CloseAudio() {
 }
 
 void UpdateAudio() {
+    if (!IsAudioDeviceReady()) return;
     float deltaTime = GetFrameTime();
     if (laserSfxCooldown > 0.0f) laserSfxCooldown -= deltaTime;
     if (impactSfxCooldown > 0.0f) impactSfxCooldown -= deltaTime;
+    if (carrierSfxCooldown > 0.0f) carrierSfxCooldown -= deltaTime;
 
-    float sfxVol = GetEffectiveSfxVolume();
+    if (IsSoundValid(radioVoice) && !radioPaused) {
+        if (IsSoundPlaying(radioVoice)) SetSoundVolume(radioVoice, VoiceVolume());
+        else StopRadioVoice();
+    }
+    // Fade down during the opening chirp, then ease back over a quarter second.
+    const bool speaking = IsSoundValid(radioVoice) && !radioPaused && VoiceVolume() > 0;
+    radioDuck = speaking ? fminf(1.0f, radioDuck + deltaTime * 12.0f)
+                         : fmaxf(0.0f, radioDuck - deltaTime * 4.0f);
+    const float sfxVol = EffectsVolume();
     draftDuckTime = fmaxf(0.0f, draftDuckTime - deltaTime);
-    const float musicVol = GetEffectiveMusicVolume() * (1.0f - 0.48f * fminf(1.0f, draftDuckTime / 0.27f));
+    const float musicVol = MusicVolume();
 
     for (int i = 0; i < (int)SfxId::COUNT; i++) {
         if (sfxLoaded[i]) {
-            SetSoundVolume(sfx[i], sfxVol);
+            SetSoundVolume(sfx[i], sfxVol * EffectTrim((SfxId)i));
         }
     }
 
-    if (currentMusic != MusicId::COUNT) {
+    if (riftScore.active()) {
+        riftScore.update(deltaTime, musicVol);
+    } else if (currentMusic != MusicId::COUNT) {
         int idx = (int)currentMusic;
         if (musicLoaded[idx]) {
             SetMusicVolume(musicTracks[idx], musicVol);
@@ -508,23 +667,32 @@ static void PlaySfxInternal(SfxId id, float pitch, float cooldown) {
     if (audioMuted || GetEffectiveSfxVolume() <= 0.0f) return;
 
     if (cooldown > 0.0f) {
-        if (id == SfxId::LASER_FIRE || id == SfxId::ENEMY_LASER_FIRE) {
+        if (id == SfxId::ENEMY_LASER_FIRE) {
             if (laserSfxCooldown > 0.0f) return;
             laserSfxCooldown = cooldown;
         } else if (id == SfxId::LASER_IMPACT) {
             if (impactSfxCooldown > 0.0f) return;
             impactSfxCooldown = cooldown;
+        } else if (id == SfxId::CARRIER_LAUNCH) {
+            if (carrierSfxCooldown > 0.0f) return;
+            carrierSfxCooldown = cooldown;
         }
     }
 
     int idx = (int)id;
-    if (!sfxLoaded[idx]) LoadSfx(id);
+    if (!sfxLoaded[idx]) return;
+    // A menu click can happen in the frame that changed the slider.
+    SetSoundVolume(sfx[idx], EffectsVolume() * EffectTrim(id));
     SetSoundPitch(sfx[idx], pitch);
     PlaySound(sfx[idx]);
 }
 
 void PlaySfx(SfxId id) {
-    if (id == SfxId::CARD_DRAFT_MOVE || id == SfxId::LEGENDARY_DRAFT_MOVE) {
+    if (id == SfxId::CARRIER_LAUNCH) {
+        PlaySfxInternal(id,1.f,.055f);
+        return;
+    }
+    if (id == SfxId::CARD_DRAFT_MOVE || id == SfxId::LEGENDARY_DRAFT_MOVE || id == SfxId::ENEMY_BOMB_TICK) {
         PlaySfxInternal(id, 1.0f, 0.0f);
         return;
     }
@@ -536,7 +704,6 @@ void PlaySfx(SfxId id) {
     float cooldown = 0.0f;
 
     switch (id) {
-        case SfxId::LASER_FIRE:
         case SfxId::ENEMY_LASER_FIRE:
             cooldown = 0.04f;
             break;
@@ -559,37 +726,19 @@ void PlaySfx(SfxId id) {
 void UpdateBoostAudio(bool inFlight, bool boosting, bool stalled, float reserve) {
     const bool justStalled = inFlight && stalled && !boostWasStalled;
     if (inFlight) boostWasStalled = stalled;
-    const float volume = GetEffectiveSfxVolume();
+    const float volume = EffectsVolume();
     if (!IsAudioStreamValid(boostStream)) return;
     if (justStalled) PlaySfxInternal(SfxId::BOOST_STALL, 1.0f, 0.0f);
 
     reserve = fminf(1.0f, fmaxf(0.0f, reserve));
     const float depletion = 1.0f - reserve;
     const bool audible = inFlight && boosting && !stalled && volume > 0.0f;
-    SetAudioStreamVolume(boostStream, volume * 0.62f);
+    SetAudioStreamVolume(boostStream, volume * 0.31f);
     boostTargetHz.store(audible ? 130.0f + 230.0f * depletion * depletion : 0.0f,
         std::memory_order_relaxed);
 }
 
-void PlayMusic(MusicId id) {
-    if (id == currentMusic) return;
-
-    StopMusic();
-    currentMusic = id;
-
-    int idx = (int)id;
-    LoadMusicTrack(id);
-
-    if (musicLoaded[idx]) {
-        SetMusicVolume(musicTracks[idx], GetEffectiveMusicVolume());
-        PlayMusicStream(musicTracks[idx]);
-    } else if (ambientLoaded[idx]) {
-        SetSoundVolume(ambientLoops[idx], GetEffectiveMusicVolume() * 0.6f);
-        PlaySound(ambientLoops[idx]);
-    }
-}
-
-void StopMusic() {
+static void StopBackgroundTrack() {
     if (currentMusic == MusicId::COUNT) return;
 
     int idx = (int)currentMusic;
@@ -600,4 +749,36 @@ void StopMusic() {
         StopSound(ambientLoops[idx]);
     }
     currentMusic = MusicId::COUNT;
+}
+
+void PlayRiftMusic(score::Cue cue, bool held) {
+    if (!IsAudioDeviceReady()) return;
+    if (riftScore.play(cue, held, MusicVolume())) StopBackgroundTrack();
+    else PlayMusic(MusicId::GAME);
+}
+
+void PlayMusic(MusicId id) {
+    if (!IsAudioDeviceReady() || id == currentMusic) return;
+    if (riftScore.active() || id == MusicId::MENU) riftScore.stop();
+    StopBackgroundTrack();
+    currentMusic = id;
+
+    int idx = (int)id;
+    LoadMusicTrack(id);
+
+    if (musicLoaded[idx]) {
+        SetMusicVolume(musicTracks[idx], MusicVolume());
+#if defined(STAR_RIFT_VITA) || defined(__vita__)
+        UpdateMusicStream(musicTracks[idx]);
+#endif
+        PlayMusicStream(musicTracks[idx]);
+    } else if (ambientLoaded[idx]) {
+        SetSoundVolume(ambientLoops[idx], MusicVolume() * 0.6f);
+        PlaySound(ambientLoops[idx]);
+    }
+}
+
+void StopMusic() {
+    riftScore.stop();
+    StopBackgroundTrack();
 }

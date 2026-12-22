@@ -1,0 +1,7 @@
+// Vex owns both lines of each call. The radio and the offline renderer share this script.
+VEX_CALL(VexArrival, "arrival", routine, "Lovely little fleet.", "Reckon I'll keep it.")
+VEX_CALL(VexRepair, "repair", routine, "A bit of your scrap...", "and she flies like new.")
+VEX_CALL(VexDroneDown, "drone-down", urgent, "Oi! I built that one.", "")
+VEX_CALL(VexLastStand, "last-stand", urgent, "Just us, then.", "Come and earn your bounty.")
+VEX_CALL(VexDefeat, "defeat", routine, "Keep the ship.", "I want my tools back.")
+VEX_CALL(VexWin, "win", routine, "Tag that wreck.", "It's got a good engine.")

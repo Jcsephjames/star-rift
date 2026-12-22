@@ -1,0 +1,5 @@
+// Cue, captain, filename, and caption lines.
+RELAY_CALL(IanArrival, ianBell, "Ian-arrival", "Yeah, Ian Bell here.", "Give us a bit of room.")
+RELAY_CALL(IanReturn, ianBell, "Ian-return", "Hang on,", "I'm coming back round!")
+RELAY_CALL(NellArrival, nellSayer, "Nell-arrival", "Hey, stay with me.", "I've got your left.")
+RELAY_CALL(NellSlide, nellSayer, "Nell-slide", "Keep going,", "I'm cutting across!")

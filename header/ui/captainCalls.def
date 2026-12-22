@@ -1,0 +1,15 @@
+// Arcade wave 10 replies. Each captain has a separate recording and two caption lines.
+CAPTAIN_CALL(Rusk, "arcade", urgent, "Close ranks.", "I'll cut us a path.")
+CAPTAIN_CALL(Ward, "arcade", urgent, "Stay on my wing.", "We all get home.")
+CAPTAIN_CALL(Vex, "arcade", urgent, "That ship of yours...", "How much for the parts?")
+
+// Wave 5 wing leaders come over the open channel as the portal opens.
+CAPTAIN_CALL(Krail, "wing", routine, "Control, you said", "there'd be a squadron.")
+CAPTAIN_CALL(Harker, "wing", urgent, "Mind your fire, lads!", "I'm going in.")
+CAPTAIN_CALL(Mox, "wing", urgent, "Watch it!", "You nearly took my wing off!")
+CAPTAIN_CALL(Dace, "wing", urgent, "Wait, can they hear us", "on this channel?")
+
+// Wave 15 admirals answer the crew's warning.
+CAPTAIN_CALL(Holt, "admiral", urgent, "Seal the rift.", "Nothing gets through.")
+CAPTAIN_CALL(Keel, "admiral", urgent, "Easy, crew.", "We've flown through worse.")
+CAPTAIN_CALL(Ash, "admiral", urgent, "Mind the paint.", "I've got a buyer.")

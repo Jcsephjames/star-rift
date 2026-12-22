@@ -1,0 +1,23 @@
+// Each row is one spoken call per voice. Keep the two caption lines together for synthesis.
+// Cue, filename, urgency, Pip's report and order, Voss's report and order.
+RADIO_CALL(Launch, "rift-open", routine, "The rift is open.", "Proceed with caution.", "The rift is open.", "Proceed with caution.")
+RADIO_CALL(Rescue, "rescue", routine, "Signal confirmed.", "Circle the beacon.", "Beacon located.", "Recover the crew.")
+RADIO_CALL(Harvest, "harvest", routine, "Veil Tears ahead.", "Collect the Aether.", "Veil Tears located.", "Harvest the Aether.")
+RADIO_CALL(Patrol, "patrol", routine, "Swarm closing in.", "Stay in the patrol zone.", "Swarm detected.", "Hold the patrol zone.")
+RADIO_CALL(Mine, "mine", routine, "Foundry ships inbound.", "Hold two extractors.", "Relay inbound.", "Take two extractors.")
+RADIO_CALL(OutcastMine, "outcast-mine", routine, "Outcasts inbound.", "Hold two extractors.", "Outcast raiders.", "Take two extractors.")
+RADIO_CALL(Pod, "pod", urgent, "Pilot ejected.", "Pick up the pod.", "Pilot down.", "Recover the pod.")
+RADIO_CALL(Recovered, "recovered", routine, "Pilot safely aboard.", "Resume course.", "Pilot recovered.", "Resume course.")
+RADIO_CALL(Hull, "hull", urgent, "Hull critical.", "Break away now.", "Hull critical.", "Break contact.")
+RADIO_CALL(Complete, "complete", routine, "Objective complete.", "Return to the rift.", "Objective secured.", "Return to the rift.")
+RADIO_CALL(Extracted, "extracted", routine, "You're clear of the rift.", "Welcome home.", "Extraction confirmed.", "Stand down.")
+RADIO_CALL(Failed, "failed", routine, "Mission failed.", "Recall the flight.", "Contract lost.", "Recall all ships.")
+
+// Arcade
+RADIO_CALL(Asteroids, "asteroids", routine, "Asteroids ahead.", "Watch your course.", "Asteroid field ahead.", "Stay alert.")
+RADIO_CALL(Boss, "boss", urgent, "Rivet Sickle inbound.", "Keep your distance.", "Iron Caravan inbound.", "Intercept.")
+RADIO_CALL(Admiral, "admiral", urgent, "Admiral inbound.", "I count six escorts.", "Enemy admiral.", "Six escorts. Stay sharp.")
+RADIO_CALL(Flagship, "flagship", urgent, "The Furnace is here.", "Watch for the volley.", "Last Light in range.", "Stop the convoy.")
+RADIO_CALL(OutcastBoss, "outcast-boss", urgent, "Jackdaw Ace inbound.", "Watch your tail.", "Jackdaw Ace inbound.", "Intercept.")
+RADIO_CALL(OutcastFlagship, "outcast-flagship", urgent, "Rook Prime is here.", "Dodge the volley.", "Rook Prime in range.", "Break their line.")
+RADIO_CALL(Victory, "victory", routine, "Sector clear.", "Bring her home.", "Sector secured.", "Stand down.")
