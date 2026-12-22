@@ -2,6 +2,7 @@
 #include "hangarBay.hpp"
 #include "shipHullArt.hpp"
 #include <array>
+#include <string>
 
 namespace hangarPreview::battle {
 constexpr Color fire{255,106,42,255}, ion{88,208,255,255};
@@ -24,15 +25,24 @@ struct DebrisField {
     int fitLoc=-1,stateLoc=-1;
 
     void load() {
-        if(rlGetVersion()!=RL_OPENGL_33 && rlGetVersion()!=RL_OPENGL_43)return;
-        constexpr auto vertex=R"glsl(#version 330
-            in vec3 vertexPosition,vertexNormal;
-            in vec2 vertexTexCoord;
-            in vec4 vertexColor;
+        const bool es=rlGetVersion()==RL_OPENGL_ES_20 || rlGetVersion()==RL_OPENGL_ES_30;
+        const std::string version=es?"#version 100\n":"#version 330\n";
+        constexpr auto vertex=R"glsl(
+            #ifdef GL_ES
+            precision highp float;
+            #define ATTR attribute
+            #define PASS varying mediump
+            #else
+            #define ATTR in
+            #define PASS out
+            #endif
+            ATTR vec3 vertexPosition,vertexNormal;
+            ATTR vec2 vertexTexCoord;
+            ATTR vec4 vertexColor;
             uniform mat4 mvp, matModel;
             uniform vec4 fit;
-            out vec3 local,normal,shade;
-            out vec2 uv;
+            PASS vec3 local,normal,shade;
+            PASS vec2 uv;
             void main(){
                 local=(vertexPosition-fit.xyz)*fit.w;
                 normal=normalize(mat3(matModel)*vertexNormal);
@@ -41,12 +51,21 @@ struct DebrisField {
                 gl_Position=mvp*vec4(vertexPosition,1);
             }
         )glsl";
-        constexpr auto fragment=R"glsl(#version 330
-            in vec3 local,normal,shade;
-            in vec2 uv;
+        constexpr auto fragment=R"glsl(
+            #ifdef GL_ES
+            precision mediump float;
+            #define PASS varying
+            #define SAMPLE texture2D
+            #define finalColor gl_FragColor
+            #else
+            #define PASS in
+            #define SAMPLE texture
+            out vec4 finalColor;
+            #endif
+            PASS vec3 local,normal,shade;
+            PASS vec2 uv;
             uniform sampler2D texture0;
             uniform vec3 state; // Section, station, residual heat
-            out vec4 finalColor;
             void main(){
                 vec2 p=vec2(local.x,mix(local.z,-local.y,state.y));
                 float jag=0.055*sin(p.y*29.0)+0.022*sin(p.y*67.0);
@@ -56,7 +75,7 @@ struct DebrisField {
                 if (region!=state.x) discard;
                 float d=min(abs(a),max(a,abs(b)));
                 vec3 n=normalize(normal);
-                vec3 base=texture(texture0,uv).rgb*shade;
+                vec3 base=SAMPLE(texture0,uv).rgb*shade;
                 float key=max(0.0,dot(n,vec3(0.58,0.72,0.38)));
                 vec3 lit=base*(vec3(0.38,0.46,0.62)+key*vec3(0.61,0.54,0.46));
                 lit+=vec3(0.15,0.35,0.47)*pow(max(0.0,dot(n,vec3(-0.83,0.53,-0.16))),5.0);
@@ -66,11 +85,11 @@ struct DebrisField {
                 finalColor=vec4(lit+vec3(0.018,0.032,0.06),1);
             }
         )glsl";
-        shader=LoadShaderFromMemory(vertex,fragment);
-        if(shader.id==rlGetShaderIdDefault()) {
-            MemFree(shader.locs);
+        shader=LoadShaderFromMemory((version+vertex).c_str(),(version+fragment).c_str());
+        if(!shader.id || shader.id==rlGetShaderIdDefault()) {
+            if(shader.locs && shader.locs!=rlGetShaderLocsDefault())MemFree(shader.locs);
             shader={};
-        } else if(shader.id) {
+        } else {
             fitLoc=GetShaderLocation(shader,"fit");
             stateLoc=GetShaderLocation(shader,"state");
         }
@@ -82,6 +101,7 @@ struct DebrisField {
         if(!hull || !hull->meshCount)return;
         const auto bounds=GetModelBoundingBox(*hull);
         const Vector3 centre=(bounds.min+bounds.max)*.5f, size=bounds.max-bounds.min;
+        if(size.x<=0 || size.z<=0)return;
         w={hull,id==flight::art::furnaceId,{centre.x,centre.y,centre.z,2.f/std::max(size.x,size.z)}};
     }
 
@@ -89,7 +109,7 @@ struct DebrisField {
         const Wreck& w=wrecks[slot];
         if(!w.hull)return;
         // Keep the player's approach corridor clear all the way out of the gate.
-        constexpr Vector3 anchors[]={{-6.45f,.52f,-22},{6.28f,-.86f,-21},{11.85f,1.68f,-33}};
+        constexpr Vector3 anchors[]={{-6.45f,.52f,-22},{6.28f,-.25f,-21},{11.45f,1.73f,-33}};
         constexpr float radii[]={1.84f,1.26f,1.14f}, rolls[]={-.32f,.86f,-1.05f};
         const float r=radii[slot],t=time*(.063f+.013f*slot)+slot*2.7f;
         const Vector3 centre=anchors[slot]+Vector3{.71f*cosf(t),.36f*sinf(1.27f*t),.69f*sinf(.73f*t)};
@@ -104,7 +124,7 @@ struct DebrisField {
         const auto& model=*w.hull;
         rlDisableBackfaceCulling();
         for(int part=0;part<(shader.id?3:1);++part) {
-            const float gap=.21f+.073f*sinf(t+part);
+            const float gap=(w.station?.37f:.28f)+.061f*sinf(t+part);
             const float twist=part==0?0:(part==1?-.18f:.21f)+.13f*cosf(t+part);
             const Vector3 offset=part==1?Vector3{gap,.06f,-.07f}:
                 part==2?(w.station?Vector3{-.14f,-gap,.07f}:Vector3{-.09f,.05f,gap}):Vector3{};
