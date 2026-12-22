@@ -1180,6 +1180,11 @@ static void DrawEquipmentDetails(const DraftCard& card, int x, int y, int w) {
     }
     FitText(timing, x, y + 338, 17, w, quietInk);
     DrawLine(x, y + 374, x + w, y + 374, {66, 85, 98, 255});
+    if (academy::lesson == academy::Engineering && type == Kind::Blades) {
+        DrawArcadeText("COMBINES WITH", x, y + 391, 15, quietInk);
+        FitText(name(Kind::Shield), x, y + 417, 26, w, gainInk);
+        return;
+    }
     if (fusion != Fusion::None) {
         DrawArcadeText("UPGRADES FUSION", x, y + 391, 15, quietInk);
         FitText(name(fusion), x, y + 417, 26, w, gainInk);
