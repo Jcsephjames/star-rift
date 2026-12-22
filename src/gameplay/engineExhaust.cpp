@@ -1,38 +1,28 @@
 #include "engineExhaust.hpp"
+#include "flightQuad.hpp"
+#include "particlePool.hpp"
+#include "playfield.hpp"
 #include <raymath.h>
 #include <cmath>
 
-#define MAX_EXHAUST_PARTICLES 2048
-
 struct ExhaustParticle {
-    bool active;
     Vector2 position;
     Vector2 velocity;
     float lifetime;
     float maxLifetime;
     float size;
-    float rotation;
+    Vector2 axis;
     Color color;
 };
 
-static ExhaustParticle particles[MAX_EXHAUST_PARTICLES];
-static int nextParticle = 0;
+static ParticlePool<ExhaustParticle,2048> particles;
 
-static Vector2 DirFromAngle(float degrees) {
-    float rad = (degrees - 90.0f) * DEG2RAD;
-    return { cosf(rad), sinf(rad) };
-}
-
-static ExhaustParticle* AcquireParticle() {
-    for (int i = 0; i < MAX_EXHAUST_PARTICLES; i++) {
-        const int index = nextParticle;
-        nextParticle = (nextParticle + 1) % MAX_EXHAUST_PARTICLES;
-        if (!particles[index].active) return &particles[index];
+static Color PickExhaustColor(bool neon, bool ion, bool ember) {
+    if (ember) {
+        constexpr Color palette[] = {{255, 190, 72, 245}, {255, 101, 36, 230},
+                                     {202, 58, 32, 220}, {102, 73, 66, 145}};
+        return palette[GetRandomValue(0, 3)];
     }
-    return nullptr;
-}
-
-static Color PickExhaustColor(bool neon, bool ion) {
     if (ion) {
         Color palette[] = {
             { 120, 220, 255, 230 },
@@ -63,8 +53,8 @@ static Color PickExhaustColor(bool neon, bool ion) {
 }
 
 static void SpawnExhaustParticle(Vector2 origin, Vector2 direction, float scale,
-                                 float intensity, float speed, bool neon, bool ion) {
-    ExhaustParticle* particle = AcquireParticle();
+                                 float intensity, float speed, bool neon, bool ion, bool ember) {
+    ExhaustParticle* particle = particles.acquire(true);
     if (!particle) return;
 
     float spread = (float)GetRandomValue(-28, 28) * DEG2RAD;
@@ -80,14 +70,15 @@ static void SpawnExhaustParticle(Vector2 origin, Vector2 direction, float scale,
         Vector2Scale(perp, lateral)
     );
 
-    particle->active = true;
     particle->position = origin;
     particle->velocity = velocity;
     particle->maxLifetime = 0.22f + (float)GetRandomValue(0, 35) / 100.0f;
     particle->lifetime = particle->maxLifetime;
     particle->size = (0.6f + (float)GetRandomValue(0, 8) / 10.0f) * scale * (0.55f + intensity * 0.35f);
-    particle->rotation = atan2f(velocity.y, velocity.x) * RAD2DEG + (float)GetRandomValue(-25, 25);
-    particle->color = PickExhaustColor(neon, ion);
+    // Drag changes the speed but never rotates the particle.
+    const float rotation = atan2f(velocity.y, velocity.x) * RAD2DEG + GetRandomValue(-25, 25);
+    particle->axis = {cosf(rotation*DEG2RAD),sinf(rotation*DEG2RAD)};
+    particle->color = PickExhaustColor(neon, ion, ember);
 }
 
 static void EmitFromPoint(Vector2 origin, Vector2 exhaustDir, Vector2 lateral,
@@ -96,22 +87,21 @@ static void EmitFromPoint(Vector2 origin, Vector2 exhaustDir, Vector2 lateral,
         Vector2 jitter = Vector2Scale(lateral, (float)GetRandomValue(-2, 2) * params.scale);
         Vector2 spawnPos = Vector2Add(origin, jitter);
         float speed = (18.0f + (float)GetRandomValue(0, 28)) * params.intensity * speedScale;
-        SpawnExhaustParticle(spawnPos, exhaustDir, params.scale, params.intensity, speed,
-                             params.neonColors, params.ionColors);
+        // The old particle pool shares a random stream with combat. Retain
+        // its draws and slot lifetimes, but only render the model's wake.
+        SpawnExhaustParticle(spawnPos, exhaustDir, params.modelTrail ? 0.f : params.scale, params.intensity, speed,
+                             params.neonColors, params.ionColors, params.emberColors);
     }
 }
 
 void InitEngineExhaust() {
-    nextParticle = 0;
-    for (int i = 0; i < MAX_EXHAUST_PARTICLES; i++) {
-        particles[i] = { false };
-    }
+    particles.clear();
 }
 
 void EmitEngineExhaust(const EngineExhaustParams& params) {
     if (params.intensity < 0.04f) return;
 
-    Vector2 forward = DirFromAngle(params.direction);
+    Vector2 forward = params.forward;
     Vector2 rear = Vector2Scale(forward, -1.0f);
     Vector2 right = { forward.y, -forward.x };
 
@@ -142,40 +132,34 @@ void EmitEngineExhaust(const EngineExhaustParams& params) {
 }
 
 void UpdateEngineExhaust(float deltaTime) {
-    for (int i = 0; i < MAX_EXHAUST_PARTICLES; i++) {
-        ExhaustParticle* particle = &particles[i];
-        if (!particle->active) continue;
-
-        particle->lifetime -= deltaTime;
-        if (particle->lifetime <= 0.0f) {
-            particle->active = false;
-            continue;
+    particles.forEach([&](ExhaustParticle& particle) {
+        particle.lifetime -= deltaTime;
+        if (particle.lifetime <= 0.0f) {
+            particles.retire(particle);
+            return;
         }
-
-        particle->position.x += particle->velocity.x * deltaTime;
-        particle->position.y += particle->velocity.y * deltaTime;
-        particle->velocity = Vector2Scale(particle->velocity, 0.90f);
-    }
+        if (!particle.size) return;
+        particle.position.x += particle.velocity.x * deltaTime;
+        particle.position.y += particle.velocity.y * deltaTime;
+        particle.velocity = Vector2Scale(particle.velocity, 0.90f);
+    });
 }
 
-void DrawAllEngineExhaust() {
-    for (int i = 0; i < MAX_EXHAUST_PARTICLES; i++) {
-        ExhaustParticle* particle = &particles[i];
-        if (!particle->active) continue;
-
-        float alpha = particle->lifetime / particle->maxLifetime;
-        float drawSize = particle->size * (0.5f + alpha * 0.5f);
-        Rectangle rect = {
-            particle->position.x - drawSize,
-            particle->position.y - drawSize,
-            drawSize * 2.0f,
-            drawSize * 2.0f
-        };
-        DrawRectanglePro(
-            rect,
-            { drawSize, drawSize },
-            particle->rotation,
-            Fade(particle->color, alpha * 0.6f)
-        );
-    }
+void DrawAllEngineExhaust(flight::View view) {
+    if (particles.empty()) return;
+    rlSetTexture(rlGetTextureIdDefault());
+    rlBegin(RL_QUADS);
+    rlNormal3f(0,0,1);
+    particles.forEach([&](const ExhaustParticle& particle) {
+        if (!particle.size) return;
+        const auto p = particle.position;
+        if (!view.visible(p,3*particle.size+flight::maxHitShake)) return;
+        const float alpha = particle.lifetime / particle.maxLifetime;
+        const float size = particle.size * (0.5f + alpha * 0.5f);
+        const Vector2 centre = {p.x-size,p.y-size};
+        const Vector2 right = Vector2Scale(particle.axis,size);
+        flight::quad(centre,right,{-right.y,right.x},Fade(particle.color,alpha*0.6f));
+    });
+    rlEnd();
+    rlSetTexture(0);
 }

@@ -1,7 +1,10 @@
 #include <stdio.h>
 #include <algorithm>
+#include <array>
 #include "textures.hpp"
+#include "flightCrew.hpp"
 #include "asteroids.hpp"
+#include "salvageRush.hpp"
 #include "cardDraft.hpp"
 
 // global textures
@@ -12,18 +15,21 @@ Texture2D tieFighter;
 Texture2D deathFighter;
 Texture2D starWarsFighterOne;
 Texture2D shlasher;
+Texture2D lifelineTexture;
+Texture2D outcastShrike, outcastMagpie, outcastJackdaw, outcastRook;
 Texture2D tieBomber;
 Texture2D shiptwo;
 Texture2D deathStar;
 Texture2D furnaceExposed;
+Texture2D lastLightTexture;
 
 Texture2D starRift;
-Texture2D collections;
 Texture2D settings;
-Texture2D selection;
 Texture2D playerBoltTexture;
 Texture2D enemyBoltTexture;
-ShipStyle shipStyle = ShipStyle::Steampunk;
+ShipStyle shipStyle = ShipStyle::Modern;
+static Texture2D modernBomb, modernEnemyBomb, modernBombPickup;
+static Texture2D decoys[4];
 static Texture2D retroBomb, classicBomb;
 static Texture2D steampunkBomb, steampunkBombPickup, steampunkScrap, steampunkTitle;
 static Texture2D repairCanisters[static_cast<int>(RepairTier::Count)];
@@ -80,11 +86,33 @@ static struct DraftTexturePair {
     {31, "texture/cards/retro-storm-turret.png", "texture/cards/classic-storm-turret.png"},
 };
 
+#if defined(STAR_RIFT_VITA) || defined(__vita__)
+// A draft displays four cards. Keep those hot without accumulating two full
+// decks of decoded artwork in GPU memory over multiple runs.
+static void TouchDraftTexture(Texture2D& texture) {
+    static std::array<Texture2D*, CARD_DRAFT_COUNT> recent{};
+    auto slot = std::find(recent.begin(), recent.end(), &texture);
+    if (slot == recent.end()) {
+        slot = recent.end() - 1;
+        Texture2D* evicted = recent.back();
+        if (evicted && evicted->id) {
+            UnloadTexture(*evicted);
+            *evicted = {};
+        }
+    }
+    std::move_backward(recent.begin(), slot, slot + 1);
+    recent.front() = &texture;
+}
+#endif
+
 Texture2D StyledDraftCardTexture(int upgradeId) {
     for (auto& entry : draftTextures) {
         if (entry.upgradeId == upgradeId) {
             const bool retro = shipStyle != ShipStyle::Classic;
             auto& texture = retro ? entry.retro : entry.classic;
+#if defined(STAR_RIFT_VITA) || defined(__vita__)
+            TouchDraftTexture(texture);
+#endif
             if (!texture.id) {
                 const char* path = retro ? entry.retroPath : entry.classicPath;
                 if (FileExists(path)) {
@@ -98,29 +126,39 @@ Texture2D StyledDraftCardTexture(int upgradeId) {
     return {};
 }
 
-Texture2D StyledBombTexture() {
-    if (shipStyle == ShipStyle::Steampunk && steampunkBomb.id) return steampunkBomb;
-    const bool retro = shipStyle != ShipStyle::Classic;
+Texture2D StyledDecoyTexture(ShipStyle style) {
+    const auto sprite = decoys[static_cast<int>(style)];
+    return sprite.id ? sprite : decoys[static_cast<int>(ShipStyle::Modern)];
+}
+
+Texture2D StyledBombTexture(ShipStyle style, bool hostile) {
+    if (style == ShipStyle::Modern) {
+        if (hostile && modernEnemyBomb.id) return modernEnemyBomb;
+        if (modernBomb.id) return modernBomb;
+    }
+    if (style == ShipStyle::Steampunk && steampunkBomb.id) return steampunkBomb;
+    const bool retro = style != ShipStyle::Classic;
     const auto preferred = retro ? retroBomb : classicBomb;
     return preferred.id ? preferred : (retro ? classicBomb : retroBomb);
 }
 
-Texture2D StyledBombPickupTexture() {
-    return shipStyle == ShipStyle::Steampunk ? steampunkBombPickup : Texture2D{};
+Texture2D StyledBombPickupTexture(ShipStyle style) {
+    if (style == ShipStyle::Modern) return modernBombPickup;
+    return style == ShipStyle::Steampunk ? steampunkBombPickup : Texture2D{};
 }
 
 Texture2D StyledScrapTexture() {
-    return shipStyle == ShipStyle::Steampunk ? steampunkScrap : Texture2D{};
+    return UsesFleetEffects() ? steampunkScrap : Texture2D{};
 }
 
 Texture2D StyledRepairTexture(RepairTier tier) {
     const int index = static_cast<int>(tier);
-    if (shipStyle != ShipStyle::Steampunk || index < 0 || index >= static_cast<int>(RepairTier::Count)) return {};
+    if (!UsesFleetEffects() || index < 0 || index >= static_cast<int>(RepairTier::Count)) return {};
     return repairCanisters[index];
 }
 
 Texture2D StyledTitleTexture() {
-    return shipStyle == ShipStyle::Steampunk && steampunkTitle.id ? steampunkTitle : starRift;
+    return UsesFleetEffects() && steampunkTitle.id ? steampunkTitle : starRift;
 }
 
 void DrawCenteredSprite(Texture2D texture, Vector2 position, float extent, float rotation, Color tint) {
@@ -158,33 +196,38 @@ static void LoadRepairCanisters() {
     UnloadImage(green);
 }
 
-static struct ShipTexturePair {
+static struct ShipTextures {
     Texture2D* base;
     const char* retroPath;
     const char* classicPath;
+    const char* modernPath;
     const char* steampunkPath;
     Texture2D alternative;
     Texture2D steampunk;
     bool baseIsRetro;
+    Texture2D modern{};
 } fleet[] = {
-    {&xWing, nullptr, "texture/xWing-classic.png", "texture/steampunk/cinder-kestrel.png", {}, {}, true},
-    {&yWing, "texture/retro/YWing.png", nullptr, "texture/steampunk/boiler-lance.png", {}, {}, false},
-    {&tieFighter, "texture/retro/tieFighter.png", nullptr, "texture/steampunk/soot-moth.png", {}, {}, false},
-    {&tieBomber, "texture/retro/TIE Bomber.png", nullptr, "texture/steampunk/cinder-hauler.png", {}, {}, false},
-    {&starWarsFighterOne, "texture/retro/starFighterShipOne.png", nullptr, "texture/steampunk/star-fighter.png", {}, {}, false},
-    {&shiptwo, "texture/retro/SHIPTWO.png", nullptr, "texture/steampunk/quick-draft.png", {}, {}, false},
-    {&deathFighter, "texture/retro/DarthFighter.png", nullptr, "texture/steampunk/black-draft.png", {}, {}, false},
-    {&shlasher, "texture/retro/Shlasher.png", nullptr, "texture/steampunk/rivet-sickle.png", {}, {}, false},
-    {&falcon, "texture/retro/falcon.png", nullptr, "texture/steampunk/iron-caravan.png", {}, {}, false},
-    {&deathStar, nullptr, "texture/deathStar-classic.png", "texture/steampunk/furnace-closed.png", {}, {}, true},
+    {&xWing, nullptr, "texture/xWing-classic.png", "texture/factions/cinder-kestrel.png", "texture/steampunk/cinder-kestrel.png", {}, {}, true},
+    {&yWing, "texture/retro/YWing.png", nullptr, "texture/factions/boiler-lance.png", "texture/steampunk/boiler-lance.png", {}, {}, false},
+    {&tieFighter, "texture/retro/tieFighter.png", nullptr, "texture/factions/soot-moth.png", "texture/steampunk/soot-moth.png", {}, {}, false},
+    {&tieBomber, "texture/retro/TIE Bomber.png", nullptr, "texture/factions/cinder-hauler.png", "texture/steampunk/cinder-hauler.png", {}, {}, false},
+    {&starWarsFighterOne, "texture/retro/starFighterShipOne.png", nullptr, "texture/factions/star-fighter.png", "texture/steampunk/star-fighter.png", {}, {}, false},
+    {&shiptwo, "texture/retro/SHIPTWO.png", nullptr, "texture/factions/quick-draft.png", "texture/steampunk/quick-draft.png", {}, {}, false},
+    {&deathFighter, "texture/retro/DarthFighter.png", nullptr, "texture/factions/black-draft.png", "texture/steampunk/black-draft.png", {}, {}, false},
+    {&shlasher, "texture/retro/Shlasher.png", nullptr, "texture/factions/rivet-sickle.png", "texture/steampunk/rivet-sickle.png", {}, {}, false},
+    {&falcon, "texture/retro/falcon.png", nullptr, "texture/factions/iron-caravan.png", "texture/steampunk/iron-caravan.png", {}, {}, false},
+    {&deathStar, nullptr, "texture/deathStar-classic.png", nullptr, "texture/steampunk/furnace-closed.png", {}, {}, true},
 };
 
-Texture2D StyledShipTexture(Texture2D base) {
+Texture2D StyledShipTexture(Texture2D base, ShipStyle style) {
     if (!base.id) return base;
     for (const auto& entry : fleet) {
         if (entry.base->id != base.id) continue;
-        if (shipStyle == ShipStyle::Steampunk && entry.steampunk.id) return entry.steampunk;
-        const bool wantRetro = shipStyle != ShipStyle::Classic;
+        if (style == ShipStyle::Modern && entry.modern.id) return entry.modern;
+        if (UsesFleetEffects(style)) {
+            if (entry.steampunk.id) return entry.steampunk;
+        }
+        const bool wantRetro = style != ShipStyle::Classic;
         if (wantRetro != entry.baseIsRetro && entry.alternative.id) return entry.alternative;
         break;
     }
@@ -199,17 +242,35 @@ void LoadAllTextures() {
     deathFighter = LoadTexture("texture/DarthFighter.png");
     starWarsFighterOne = LoadTexture("texture/starFighterShipOne.png");
     shlasher = LoadTexture("texture/Shlasher.png");
+    lifelineTexture = LoadTexture("texture/factions/lifeline.png");
+    outcastShrike = LoadTexture("texture/factions/outcast-shrike.png");
+    outcastMagpie = LoadTexture("texture/factions/outcast-magpie.png");
+    outcastJackdaw = LoadTexture("texture/factions/outcast-jackdaw.png");
+    outcastRook = LoadTexture("texture/factions/outcast-rook.png");
+    flightCrew::load();
     tieBomber = LoadTexture("texture/TIE Bomber.png");
     shiptwo = LoadTexture("texture/SHIPTWO.png");
     deathStar = LoadTexture("texture/deathStar.png");
 
     for (auto& entry : fleet) {
         entry.alternative = LoadTexture(entry.baseIsRetro ? entry.classicPath : entry.retroPath);
+        if (entry.modernPath) entry.modern = LoadTexture(entry.modernPath);
         entry.steampunk = LoadTexture(entry.steampunkPath);
     }
+    lastLightTexture = LoadTexture("texture/factions/last-light.png");
     furnaceExposed = LoadTexture("texture/steampunk/furnace-exposed.png");
     LoadAsteroidTextures();
+    salvageRush::load();
 
+    modernBomb = LoadTexture("texture/factions/bomb.png");
+    decoys[static_cast<int>(ShipStyle::Modern)] = LoadTexture("texture/factions/decoy.png");
+    decoys[static_cast<int>(ShipStyle::Steampunk)] = LoadTexture("texture/steampunk/decoy.png");
+    decoys[static_cast<int>(ShipStyle::Retro)] = LoadTexture("texture/retro/decoy.png");
+    decoys[static_cast<int>(ShipStyle::Classic)] = LoadTexture("texture/decoy-classic.png");
+    for (auto sprite : decoys)
+        if (sprite.id) SetTextureFilter(sprite,TEXTURE_FILTER_POINT);
+    modernEnemyBomb = LoadTexture("texture/factions/bomb-enemy.png");
+    modernBombPickup = LoadTexture("texture/factions/bomb-pickup.png");
     retroBomb = LoadTexture("texture/retro/bomb.png");
     classicBomb = LoadTexture("texture/bomb-classic.png");
     steampunkBomb = LoadTexture("texture/steampunk/bomb.png");
@@ -217,14 +278,14 @@ void LoadAllTextures() {
     steampunkScrap = LoadTexture("texture/steampunk/scrap.png");
     steampunkTitle = LoadTexture("texture/steampunk/star-rift-logo.png");
     LoadRepairCanisters();
+    for (Texture2D texture : {modernBomb, modernEnemyBomb, modernBombPickup})
+        if (texture.id) SetTextureFilter(texture, TEXTURE_FILTER_BILINEAR);
     if (retroBomb.id) SetTextureFilter(retroBomb, TEXTURE_FILTER_POINT);
     if (classicBomb.id) SetTextureFilter(classicBomb, TEXTURE_FILTER_BILINEAR);
     playerBoltTexture = LoadTexture("texture/laser-player.png");
     enemyBoltTexture = LoadTexture("texture/laser-enemy.png");
     starRift = LoadTexture("texture/StarRift.png");
-    collections = LoadTexture("texture/Collections300.png");
     settings = LoadTexture("texture/Settings300.png");
-    selection = LoadTexture("texture/Selection300.png");
 
 #ifdef DEV_BUILD
     printf("Falcon: %d x %d\n", falcon.width, falcon.height);
@@ -239,19 +300,24 @@ void LoadAllTextures() {
     printf("DeathStar: %d x %d\n", deathStar.width, deathStar.height);
 
     printf("StarRift: %d x %d\n", starRift.width, starRift.height);
-    printf("Collections: %d x %d\n", collections.width, collections.height);
     printf("Settings: %d x %d\n", settings.width, settings.height);
-    printf("Selection: %d x %d\n", selection.width, selection.height);
 #endif
 }
 
 void UnloadAllTextures() {
+    salvageRush::unload();
     UnloadAsteroidTextures();
     for (Texture2D& texture : repairCanisters) {
         if (texture.id) UnloadTexture(texture);
         texture = {};
     }
-    for (Texture2D* texture : {&steampunkBomb, &steampunkBombPickup, &steampunkScrap, &steampunkTitle}) {
+    for (auto& sprite : decoys) {
+        if (sprite.id) UnloadTexture(sprite);
+        sprite = {};
+    }
+    for (Texture2D* texture : {&modernBomb, &modernEnemyBomb, &modernBombPickup,
+                               &steampunkBomb, &steampunkBombPickup,
+                               &steampunkScrap, &steampunkTitle}) {
         if (texture->id) UnloadTexture(*texture);
         *texture = {};
     }
@@ -264,6 +330,8 @@ void UnloadAllTextures() {
 
     for (auto& entry : fleet) {
         if (entry.alternative.id) UnloadTexture(entry.alternative);
+        if (entry.modern.id) UnloadTexture(entry.modern);
+        entry.modern = {};
         if (entry.steampunk.id) UnloadTexture(entry.steampunk);
         entry.alternative = {};
         entry.steampunk = {};
@@ -277,9 +345,16 @@ void UnloadAllTextures() {
     UnloadTexture(deathFighter);
     UnloadTexture(starWarsFighterOne);
     UnloadTexture(shlasher);
+    UnloadTexture(outcastShrike);
+    UnloadTexture(lifelineTexture);
+    UnloadTexture(outcastMagpie);
+    UnloadTexture(outcastJackdaw);
+    UnloadTexture(outcastRook);
+    flightCrew::unload();
     UnloadTexture(tieBomber);
     UnloadTexture(shiptwo);
     UnloadTexture(deathStar);
+    UnloadTexture(lastLightTexture);
 
     if (retroBomb.id) UnloadTexture(retroBomb);
     if (classicBomb.id) UnloadTexture(classicBomb);
@@ -288,9 +363,7 @@ void UnloadAllTextures() {
     if (playerBoltTexture.id) UnloadTexture(playerBoltTexture);
     if (enemyBoltTexture.id) UnloadTexture(enemyBoltTexture);
     UnloadTexture(starRift);
-    UnloadTexture(collections);
     UnloadTexture(settings);
-    UnloadTexture(selection);
 #ifdef DEV_BUILD
     printf("All textures unloaded successfully.\n");
 #endif
