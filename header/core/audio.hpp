@@ -1,6 +1,7 @@
 #pragma once
 #ifndef AUDIO_HPP
 #define AUDIO_HPP
+#include <algorithm>
 
 namespace score { struct Cue; }
 
@@ -37,6 +38,30 @@ enum class MusicId {
     COUNT
 };
 
+inline constexpr const char* MusicTitle(MusicId id) {
+    return id==MusicId::MENU ? "Main Menu" : id==MusicId::GAME ? "In Flight" : "";
+}
+
+// A view of the current transport. Copy the title if keeping it beyond this
+// frame, as it can belong to a pilot's editable jukebox library.
+struct MusicPlayback {
+    enum State { Stopped, Playing, Paused, Muted };
+    const char* title="";
+    State state=Stopped;
+    float elapsed=0, duration=0;
+
+    float progress() const { return duration>0 ? std::clamp(elapsed/duration,0.f,1.f) : 0; }
+    const char* heading() const {
+        switch (state) {
+            case Playing: return "NOW PLAYING";
+            case Paused: return "PAUSED";
+            case Muted: return "MUTED";
+            default: return "MUSIC OFF";
+        }
+    }
+};
+
+MusicPlayback GetBackgroundMusic();
 void InitAudio();
 void CloseAudio();
 void UpdateAudio();
