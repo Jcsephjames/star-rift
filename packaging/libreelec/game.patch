@@ -1,0 +1,24 @@
+--- a/main.cpp
++++ b/main.cpp
+@@ -45,6 +45,8 @@
+     // Resolve all bundled assets relative to the installed application.
+     if (chdir("app0:") != 0) chdir("app0:/");
+     InitWindow(960, 544, "Rift Wars");
++#elif defined(STAR_RIFT_KODI_BUILD)
++    InitWindow(1280, 720, "Rift Wars");
+ #else
+     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
+     InitWindow(screenWidth * 3 / 4, screenHeight * 3 / 4, "Rift Wars");
+--- a/src/core/audio.cpp
++++ b/src/core/audio.cpp
+@@ -122,8 +122,8 @@
+ };
+ 
+ static const char* MUSIC_PATHS[(int)MusicId::COUNT] = {
+-    "assets/audio/menu_music.ogg",
+-    "assets/audio/game_music.ogg",
++    "assets/audio/menu_music.mp3",
++    "assets/audio/game_music.mp3",
+ };
+ 
+ static Wave MakeProceduralWave(int sampleCount, float duration, float (*sampleFn)(float t, float duration)) {

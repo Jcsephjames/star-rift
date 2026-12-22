@@ -1,0 +1,136 @@
+--- a/src/platforms/rcore_drm.c
++++ b/src/platforms/rcore_drm.c
+@@ -146,7 +146,7 @@
+     // Gamepad data
+     int gamepadStreamFd[MAX_GAMEPADS];  // Gamepad device file descriptor
+     int gamepadAbsAxisRange[MAX_GAMEPADS][MAX_GAMEPAD_AXES][2]; // [0] = min, [1] = range value of the axes
+-    int gamepadAbsAxisMap[MAX_GAMEPADS][ABS_CNT]; // Maps the axes gamepads from the evdev api to a sequential one
++    int gamepadAxisMap[MAX_GAMEPADS][ABS_CNT]; // evdev axis code to raylib axis
+     int gamepadCount;                   // The number of gamepads registered
+ } PlatformData;
+ 
+@@ -2132,27 +2132,30 @@
+         CORE.Input.Gamepad.ready[index] = true;
+ 
+         ioctl(platform.gamepadStreamFd[index], EVIOCGNAME(64), &CORE.Input.Gamepad.name[index]);
+-        CORE.Input.Gamepad.axisCount[index] = absAxisCount;
+-
+-        if (absAxisCount > 0)
+-        {
+-            // TODO: Review GamepadAxis enum matching
+-            // So gamepad axes (as in the actual linux joydev.c) are simply enumerated
+-            // and (at least for some input drivers like xpat) it's convention to use
+-            // ABS_X, ABX_Y for one joystick ABS_RX, ABS_RY for the other and the Z axes for the shoulder buttons
+-            // If these are now enumerated, it results to LJOY_X, LJOY_Y, LEFT_SHOULDERB, RJOY_X, ...
+-            int axisIndex = 0;
+-            for (int axis = ABS_X; axis < ABS_PRESSURE; axis++)
+-            {
+-                if (absinfo[axis].exist)
+-                {
+-                    platform.gamepadAbsAxisRange[index][axisIndex][0] = absinfo[axisIndex].info.minimum;
+-                    platform.gamepadAbsAxisRange[index][axisIndex][1] = absinfo[axisIndex].info.maximum - absinfo[axisIndex].info.minimum;
+-
+-                    platform.gamepadAbsAxisMap[index][axis] = axisIndex;
+-                    axisIndex++;
+-                }
+-            }
++        static const int standardAxisCodes[] = { ABS_X, ABS_Y, ABS_RX, ABS_RY, ABS_Z, ABS_RZ };
++        static const int ultimate2cAxisCodes[] = { ABS_X, ABS_Y, ABS_Z, ABS_RZ, ABS_BRAKE, ABS_GAS };
++        struct input_id id = { 0 };
++        ioctl(fd, EVIOCGID, &id);
++        bool ultimate2cBluetooth = id.bustype == BUS_BLUETOOTH && id.vendor == 0x2dc8 && id.product == 0x301b;
++        const int *axisCodes = ultimate2cBluetooth? ultimate2cAxisCodes : standardAxisCodes;
++        for (int code = 0; code < ABS_CNT; code++) platform.gamepadAxisMap[index][code] = -1;
++        const int axisCount = sizeof(standardAxisCodes)/sizeof(standardAxisCodes[0]);
++        CORE.Input.Gamepad.axisCount[index] = 0;
++
++        for (int axis = 0; axis < axisCount; axis++)
++        {
++            int code = axisCodes[axis];
++            if (!absinfo[code].exist) continue;
++
++            struct input_absinfo info = absinfo[code].info;
++            int range = info.maximum - info.minimum;
++            if (range <= 0) continue;
++
++            platform.gamepadAxisMap[index][code] = axis;
++            platform.gamepadAbsAxisRange[index][axis][0] = info.minimum;
++            platform.gamepadAbsAxisRange[index][axis][1] = range;
++            CORE.Input.Gamepad.axisState[index][axis] = (2.0f*(info.value - info.minimum)/range) - 1.0f;
++            CORE.Input.Gamepad.axisCount[index] = axis + 1;
+         }
+     }
+     else if (isKeyboard && (platform.keyboardFd == -1))
+@@ -2259,20 +2262,27 @@
+             }
+             else if (event.type == EV_ABS)
+             {
+-                if (event.code < ABS_CNT)
++                switch (event.code)
+                 {
+-                    int axisRaylib = platform.gamepadAbsAxisMap[i][event.code];
+-
+-                    TRACELOG(LOG_DEBUG, "INPUT: Gamepad %2i: Axis: %2i Value: %i", i, axisRaylib, event.value);
+-
+-                    if (axisRaylib < MAX_GAMEPAD_AXES)
+-                    {
+-                        int min = platform.gamepadAbsAxisRange[i][event.code][0];
+-                        int range = platform.gamepadAbsAxisRange[i][event.code][1];
+-
+-                        // NOTE: Scaling of event.value to get values between -1..1
+-                        CORE.Input.Gamepad.axisState[i][axisRaylib] = (2*(float)(event.value - min)/range) - 1;
+-                    }
++                    case ABS_HAT0X:
++                        CORE.Input.Gamepad.currentButtonState[i][GAMEPAD_BUTTON_LEFT_FACE_LEFT] = event.value < 0;
++                        CORE.Input.Gamepad.currentButtonState[i][GAMEPAD_BUTTON_LEFT_FACE_RIGHT] = event.value > 0;
++                        continue;
++                    case ABS_HAT0Y:
++                        CORE.Input.Gamepad.currentButtonState[i][GAMEPAD_BUTTON_LEFT_FACE_UP] = event.value < 0;
++                        CORE.Input.Gamepad.currentButtonState[i][GAMEPAD_BUTTON_LEFT_FACE_DOWN] = event.value > 0;
++                        continue;
++                    default: break;
++                }
++
++                if (event.code >= ABS_CNT) continue;
++                int axisRaylib = platform.gamepadAxisMap[i][event.code];
++                if (axisRaylib < 0) continue;
++                int min = platform.gamepadAbsAxisRange[i][axisRaylib][0];
++                int range = platform.gamepadAbsAxisRange[i][axisRaylib][1];
++                if (range > 0)
++                {
++                    CORE.Input.Gamepad.axisState[i][axisRaylib] = (2.0f*(event.value - min)/range) - 1.0f;
+                 }
+             }
+         }
+--- a/src/raudio.c
++++ b/src/raudio.c
+@@ -467,7 +467,10 @@
+     ma_context_config ctxConfig = ma_context_config_init();
+     ma_log_callback_init(OnLog, NULL);
+ 
+-    ma_result result = ma_context_init(NULL, 0, &ctxConfig, &AUDIO.System.context);
++    const char *alsaPcm = getenv("STAR_RIFT_ALSA_PCM");
++    const bool useAlsa = (alsaPcm != NULL) && (alsaPcm[0] != '\0');
++    const ma_backend alsaBackend = ma_backend_alsa;
++    ma_result result = ma_context_init(useAlsa? &alsaBackend : NULL, useAlsa? 1 : 0, &ctxConfig, &AUDIO.System.context);
+     if (result != MA_SUCCESS)
+     {
+         TRACELOG(LOG_WARNING, "AUDIO: Failed to initialize context");
+@@ -475,9 +478,15 @@
+     }
+ 
+     // Init audio device
+-    // NOTE: Using the default device. Format is floating point because it simplifies mixing
++    // Format is floating point because it simplifies mixing.
+     ma_device_config config = ma_device_config_init(ma_device_type_playback);
+-    config.playback.pDeviceID = NULL;  // NULL for the default playback AUDIO.System.device
++    ma_device_id alsaDevice = { 0 };
++    if (useAlsa)
++    {
++        snprintf(alsaDevice.alsa, sizeof(alsaDevice.alsa), "%s", alsaPcm);
++        config.playback.pDeviceID = &alsaDevice;
++        TRACELOG(LOG_INFO, "AUDIO: Requested ALSA output: %s", alsaDevice.alsa);
++    }
+     config.playback.format = AUDIO_DEVICE_FORMAT;
+     config.playback.channels = AUDIO_DEVICE_CHANNELS;
+     config.sampleRate = AUDIO_DEVICE_SAMPLE_RATE;

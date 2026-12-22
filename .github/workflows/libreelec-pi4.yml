@@ -1,0 +1,38 @@
+name: Publish STAR RIFT for LibreELEC Pi 4
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: libreelec-pi4
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the Pi package
+        run: |
+          mkdir -p "$RUNNER_TEMP/star-rift-out"
+          docker run --rm --platform linux/arm64 \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/work,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/star-rift-out,dst=/out" \
+            debian:bookworm-slim sh /work/packaging/libreelec/build.sh
+
+      - name: Publish the Pi build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view libreelec-pi4 >/dev/null 2>&1; then
+            gh release create libreelec-pi4 --target "$GITHUB_SHA" --prerelease \
+              --title 'STAR RIFT for LibreELEC Pi 4' --notes 'Automatically built from master for 64-bit Raspberry Pi 4.'
+          fi
+          gh release upload libreelec-pi4 "$RUNNER_TEMP/star-rift-out/star-rift-pi4-arm64.tar.gz#$GITHUB_SHA" --clobber

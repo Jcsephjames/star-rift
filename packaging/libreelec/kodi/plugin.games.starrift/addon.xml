@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<addon id="plugin.games.starrift" name="STAR RIFT" version="1.0.2" provider-name="STAR RIFT">
+    <requires>
+        <import addon="xbmc.python" version="3.0.0" />
+    </requires>
+    <extension point="xbmc.python.pluginsource" library="main.py">
+        <provides>game</provides>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="en_GB">Play STAR RIFT</summary>
+        <description lang="en_GB">Launch STAR RIFT on LibreELEC and check for new Pi builds on GitHub.</description>
+        <platform>linux</platform>
+        <assets>
+            <icon>resources/icon.png</icon>
+        </assets>
+    </extension>
+</addon>
