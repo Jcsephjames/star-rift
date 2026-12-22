@@ -60,6 +60,7 @@ int GetNextDraftScrapTarget();
 // Cumulative Arcade target, looking past the card currently being chosen.
 int GetNextUpgradeTotal();
 void CheckCardDraftTrigger();
+void OpenAcademyFusionDraft();
 void UpdateCardDraft();
 void DrawCardDraft();
 

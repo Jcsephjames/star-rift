@@ -3,6 +3,7 @@
 #include "factionPassives.hpp"
 #include "playtestLog.hpp"
 #include "enemies.hpp"
+#include "academy.hpp"
 #include "wingMission.hpp"
 #include "acePatrol.hpp"
 #include "salvageRush.hpp"
@@ -477,7 +478,7 @@ static int SpawnEnemyAt(const SpawnChoice& choice, EnemyPlaystyle playstyle, Vec
         }
         enemy.bombs.ammo = StartingEnemyBombs(choice);
         enemy.tier = choice.tier;
-        if (IsBossTier(enemy.tier) && !campaign::raiderHuntActive()) {
+        if (IsBossTier(enemy.tier) && !campaign::raiderHuntActive() && !academy::active()) {
             const auto* pilot = choice.refit ? choice.refit->pilot :
                                 enemy.tier == EnemyTier::FALCON ? enemyFleet.captain : nullptr;
             RecordRiftBossEncounter(enemy.spawnId, enemy.ship.name.c_str(), pilot ? pilot->name : "");
@@ -641,7 +642,7 @@ static void CompletePendingSpawn() {
         pendingSpawn.timer = 0.f;
         return;
     }
-    if (pendingSpawn.isBossSpawn) SpawnBossBombRefill();
+    if (pendingSpawn.isBossSpawn && !academy::active()) SpawnBossBombRefill();
     const auto [count, entryTime, patrol, aces] = pendingSpawn.formation;
     if (spawned >= 0 && count) {
         const bool hunt = campaign::raiderHuntActive();
@@ -737,11 +738,30 @@ static ShipAllegiance InitFleet(RiftFleet fleet) {
     waveEvent = WaveEvent::None;
     pendingSpawn.active = false;
     InitPickups();
-    if (!campaign::raiderHuntActive() && !wingLeaderChallenge) SpawnInitialGrunts();
+    if (!campaign::raiderHuntActive() && !wingLeaderChallenge && !academy::active()) SpawnInitialGrunts();
     return enemyFleet.grunt->allegiance;
 }
 
+static void SpawnTrainingTarget() {
+    const int slot = SpawnEnemyAt(GetGruntSpawnChoice(), EnemyPlaystyle::FIRING_RUN,
+                                  {gameWidth * .58f, gameHeight * .33f}, 90.f, 1.f);
+    if (slot < 0) return;
+    enemies[slot].enteringScreen = false;
+    enemies[slot].ship.speed = 90.f;
+}
+
 ShipAllegiance InitEnemies() {
+    if (academy::active()) {
+        const auto rival = InitFleet(empire);
+        if (academy::lesson == academy::Target) SpawnTrainingTarget();
+        if (academy::lesson == academy::Final) {
+            // Reuse the wave-five pilot, refit and entrance without starting the wave clock.
+            currentWave = RIFT_WING_WAVE;
+            waveFiveAce = enemyFleet.wing;
+            BeginPendingSpawn(true, {1, 1.f});
+        }
+        return rival;
+    }
     const auto* posted = wingLeaderChallenge ? wingMission::forHull(player.starshipType) : nullptr;
     const auto rival = InitFleet(posted ? MissionFleet(posted->rival)
         : RivalFleet(Ship::GetAllegianceForType(player.starshipType), GetRandomValue(0, 1)));
@@ -1308,6 +1328,10 @@ std::optional<rift::Target> DecoyTarget(const Enemy& enemy) {
 
 static void UpdateEnemyAI(Enemy* enemy, float deltaTime) {
     auto ai = ArcadePilot(enemy);
+    if (academy::lesson == academy::Target) {
+        ai.straight(deltaTime, 1.f, /*lockHeading=*/true);
+        return;
+    }
     if (enemy->formationTime > 0 || (enemy->enteringScreen && campaign::raiderHuntActive())) {
         // Break into individual attack runs only after the formation enters.
         enemy->formationTime -= deltaTime;
@@ -1407,6 +1431,12 @@ static void RecordEnemyKill(rift::Kill method) {
 
 static void HandleEnemyDeath(Enemy& enemy, const char* cause, rift::Kill method, bool tailshotKill = false) {
     arcade3d::breakApart(enemy.ship.type,enemy.pose(),enemy.velocity);
+    if (academy::active()) {
+        if (enemy.tier == EnemyTier::WING_LEADER) academy::leaderDefeated = true;
+        SpawnShipExplosion(enemy.position);
+        enemy.active = false;
+        return;
+    }
     const bool credited = method != rift::Kill::None;
     if (IsBossTier(enemy.tier)) RecordRiftBossDestroyed(enemy.spawnId, credited);
     int points = 0;
@@ -1554,7 +1584,10 @@ void HitEnemyWithLaser(Enemy& enemy,const Laser& laser,float t,float damageScale
                      damage, baseDamage, 0, std::max(0.f, before - damage), &location);
     enemy.hitFlashTimer = .15f;
     SpawnLaserImpact(laser.at(t),laser.direction);
-    if (tailshot && !laser.fromInterceptor && !laser.fromEnemy) RecordPlayerTailshot(enemy.health<=0);
+    if (tailshot && !laser.fromInterceptor && !laser.fromEnemy) {
+        if (academy::lesson == academy::Target && laser.fromPrimary && damage > 0) ++academy::tailHits;
+        RecordPlayerTailshot(enemy.health<=0);
+    }
     if (enemy.health<=0) {
         if (laser.fromInterceptor) ++riftGear::rack.stats[int(riftGear::Kind::Interceptors)].kills;
         else RecordWeaponKill(laser.sourceName);
@@ -1819,7 +1852,8 @@ static void DrawSpawnWarning(flight::View view) {
         DrawSpawnPortal(edgeX, y, pendingSpawn.spawnLeft, progress, pulse);
         if (const int count = pendingSpawn.formation.count) {
             const bool boss = pendingSpawn.isBossSpawn;
-            const char* label = boss ? TextFormat("%s + %d",FormationLeader()->callsign,count-1)
+            const char* label = boss && count == 1 ? FormationLeader()->callsign
+                              : boss ? TextFormat("%s + %d",FormationLeader()->callsign,count-1)
                                      : TextFormat(campaign::raiderHuntActive() ? "%d RAIDERS" : "%d SHIPS",count);
             const Color tint = boss ? GOLD : Color{255,165,130,255};
             const int width = ArcadeWidth(label,21)+24;
@@ -1852,12 +1886,13 @@ static void DrawPursueIndicator(const Enemy& enemy) {
 void EnemyUpdateLoop(float deltaTime) {
     if (!enemiesOn || asteroidsMode) return;
 
-    if (debugging && IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
-        SpawnEnemy();
+    if (academy::active()) {
+        if (academy::lesson == academy::Target && !CountActiveEnemies()) SpawnTrainingTarget();
+    } else {
+        if (debugging && IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) SpawnEnemy();
+        EnemySpawnTimer(deltaTime);
+        if (GetWaveEvent() == WaveEvent::SalvageRush) salvageRush::update(deltaTime);
     }
-
-    EnemySpawnTimer(deltaTime);
-    if (GetWaveEvent() == WaveEvent::SalvageRush) salvageRush::update(deltaTime);
     UpdatePendingSpawn(deltaTime);
     UpdatePickups(deltaTime);
 
@@ -1901,7 +1936,7 @@ void EnemyUpdateLoop(float deltaTime) {
                                   enemy->wraps(),{},flipped);
         EmitEngineExhaust(exhaust);
     }
-    CheckEnemyPlayerCollisions();
+    if (academy::lesson != academy::Target) CheckEnemyPlayerCollisions();
     CheckEnemyFleetCollisions();
     for (const auto& enemy : enemies) if (enemy.active) ReleaseVolleys(enemy);
 }
@@ -1930,6 +1965,15 @@ void EnemyDrawAll(flight::View view) {
             DrawCrossThrust(copy, enemy.wingSlide);
             if (!arcade3d::drawEnemy(enemy,copy))
                 DrawFlightShip(texture,copy,enemy.spriteHeading(),enemy.hitFlashTimer);
+            if (academy::lesson == academy::Target) {
+                // Mark the rear of the right-facing drone on both sides of a wrap.
+                const float x = copy.centre.x - flight::hull::bounds(copy).reach({-1,0}) - 16.f;
+                const float y = copy.centre.y;
+                for (float tip : {x, x - 13.f}) {
+                    DrawLineEx({tip-8,y-8}, {tip,y}, 3.f, SKYBLUE);
+                    DrawLineEx({tip-8,y+8}, {tip,y}, 3.f, SKYBLUE);
+                }
+            }
             // Keep the captain identifiable after the escorts break formation.
             const bool captain = LeadsFormation(enemy.tier);
             if (captain || campaign::raiderHuntActive()) {

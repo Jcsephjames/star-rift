@@ -1,4 +1,5 @@
 #include "saveData.hpp"
+#include "academy.hpp"
 #include "savePaths.hpp"
 #include "arcadeCosmox.hpp"
 #include "arcadeEquipment.hpp"
@@ -200,6 +201,7 @@ void LoadGameData() {
     arcade::loadouts = {};
     riftGear::cardsEnabled = true;
     riftGear::fusionDiscoveries.reset();
+    academy::completedLessons = 0;
     playerCredits = 0;
     InitMetaProgression();
     InitDefaultUnlocks();
@@ -249,6 +251,11 @@ void LoadGameData() {
                 showFps = (strcmp(value, "1") == 0);
             } else if (strcmp(key, "equipmentCards") == 0) {
                 riftGear::cardsEnabled = strcmp(value, "0") != 0;
+            } else if (strcmp(key, "academyLessons") == 0) {
+                char* end;
+                const auto mask = std::strtoul(value, &end, 10);
+                if (end != value && !*end && mask < (1u << academy::count))
+                    academy::completedLessons = static_cast<unsigned>(mask);
             } else if (strcmp(key, "fusionDiscoveries") == 0) {
                 hasDiscoveries = true;
                 char* end;
@@ -404,6 +411,7 @@ static bool WriteGameData(const cosmox::Profile& inventory,int credits) {
         "showFps=%d\n"
         "equipmentCards=%d\n"
         "fusionDiscoveries=%lu\n"
+        "academyLessons=%u\n"
         "asteroidsOn=%d\n"
         "asteroidSpawnInterval=%.1f\n"
         "runDifficulty=%d\n"
@@ -430,6 +438,7 @@ static bool WriteGameData(const cosmox::Profile& inventory,int credits) {
         showFps ? 1 : 0,
         riftGear::cardsEnabled ? 1 : 0,
         riftGear::fusionDiscoveries.to_ulong(),
+        academy::completedLessons,
         saveAsteroidsOn,
         saveAsteroidSpawnInterval,
         static_cast<int>(runDifficulty),

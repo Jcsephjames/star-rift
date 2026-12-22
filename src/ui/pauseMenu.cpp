@@ -1,4 +1,5 @@
 #include "classicRift.hpp"
+#include "academy.hpp"
 #include "pauseMenu.hpp"
 #include "raiderHunt.hpp"
 #include "campaign.hpp"
@@ -157,12 +158,12 @@ void DrawPauseMenu() {
     DrawRectangle(0, 0, uiWidth, uiHeight, {4, 10, 12, 176});
     DrawRectangle(left, top, width, 134 + rowCount() * rowStep, ink);
     const bool hunt = campaign::raiderHuntActive();
-    DrawArcadeText(hunt ? "RAIDER HUNT" : asteroidsMode ? "ASTEROIDS" : wingLeaderChallenge ? "WING LEADER CHALLENGE" :
+    DrawArcadeText(academy::active() ? "FLIGHT ACADEMY" : hunt ? "RAIDER HUNT" : asteroidsMode ? "ASTEROIDS" : wingLeaderChallenge ? "WING LEADER CHALLENGE" :
                    classicRiftFight ? "CLASSIC RIFT FIGHT" : "RIFT FIGHT", left + margin, top + 23, 16, gold);
-    DrawArcadeText(leave ? "Leave this run?" : "Paused", left + margin, top + 50, 34, paper);
+    DrawArcadeText(leave ? (academy::active() ? "Leave this lesson?" : "Leave this run?") : "Paused", left + margin, top + 50, 34, paper);
 
-    const char* options[] = {"Resume", "Controls", currentRun.combat.enabled ? "Score breakdown" : "Leave run", "Leave run"};
-    const char* confirm[] = {"Cancel", hunt ? "Leave without rewards" : "Return to Arcade"};
+    const char* options[] = {"Resume", "Controls", academy::active() ? "Leave lesson" : currentRun.combat.enabled ? "Score breakdown" : "Leave run", "Leave run"};
+    const char* confirm[] = {"Cancel", academy::active() ? "Return to Academy" : hunt ? "Leave without rewards" : "Return to Arcade"};
     for (int i = 0; i < rowCount(); ++i) {
         const Rectangle rect = row(i, rowCount());
         const bool active = i == selected;

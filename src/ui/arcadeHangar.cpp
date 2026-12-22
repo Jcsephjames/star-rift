@@ -1,4 +1,5 @@
 #include "arcadeHangar.hpp"
+#include "academy.hpp"
 #include "arcadeInput.hpp"
 #include "audio.hpp"
 #include "cosmoXScreen.hpp"
@@ -24,8 +25,9 @@ namespace stairs=fleetBay::stairs;
 using Flight=ArcadeHangar::Flight;
 constexpr int missionRow=int(Flight::WingLeader);
 constexpr const char* modes[]={"Rift Fight","Classic Rift Fight","Asteroids","Wing Leader"};
-enum TerminalItem { Difficulty=missionRow+1, Compare, History, ItemCount };
-static_assert(std::size(modes)==Difficulty);
+enum TerminalItem { Academy=missionRow+1, Difficulty, Compare, History, ItemCount };
+constexpr int flightCount=std::size(modes);
+static_assert(flightCount==Academy);
 static_assert(missionRow==fleetBay::wingLeader);
 const char* stationName(int station,int assigned) {
     return station==Launch ? TextFormat("Launch Bay   ·   %s",modes[assigned]) : labels[station];
@@ -114,8 +116,9 @@ struct Layout {
         panel={w-564,h/2-295,534,610};
         const float x=panel.x+29,y=panel.y;
         close={panel.x+469,y+12,40,38};
-        for(int i=0;i<missionRow;i++) items[i]={x,y+103+i*68,476,68};
-        items[missionRow]={x,y+345,476,112};
+        for(int i=0;i<missionRow;i++) items[i]={x,y+95+i*62,476,62};
+        items[missionRow]={x,y+315,476,94};
+        items[Academy]={x,y+416,476,45};
         items[Difficulty]={x,y+468,476,49};
         items[Compare]={x,y+530,233,49};
         items[History]={x+243,y+530,233,49};
@@ -145,6 +148,7 @@ struct Layout {
             station[i]={x-width/2,y-20,width,40};
         }
     }
+    Rectangle lessonRow(int i) const {return {items[0].x,panel.y+102+i*71,476,71};}
     bool over(Rectangle r) const {return CheckCollisionPointRec(mouse,r);}
     bool click(Rectangle r) const {return IsMouseButtonPressed(MOUSE_BUTTON_LEFT)&&over(r);}
     int hit(const DeckScene& scene,int shown,int* pilotSide=nullptr) const {
@@ -210,6 +214,8 @@ struct ArcadeHangar::State {
     ShipSlide slide;
     Model models[MAX_SHIPS]{}; // Borrowed until FlightDeck::Unload.
     int focus=-1,row=0,pressed=-1,homeHull=0;
+    bool academyOpen=false;
+    int lesson=0;
     int pilotView=0,hoverPilot=0,pressedPilot=0;
     float focusTime=0;
     bool terminalOpen=false,won=false,pointerActive=false,dragging=false;
@@ -279,40 +285,63 @@ struct ArcadeHangar::State {
     }
     void browse(int step) {
         if(!step)return;
-        scene.signal.preview=(scene.signal.preview+step+Difficulty)%Difficulty;
+        scene.signal.preview=(scene.signal.preview+step+flightCount)%flightCount;
         browsed=true;
         PlaySfx(SfxId::MENU_NAVIGATE);
     }
     Action terminalInput(const Layout& ui) {
         const bool mouseDown=IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
         if(BackPressed() || ui.click(ui.close) || (mouseDown && !ui.over(ui.panel))) {
-            terminalOpen=false;
-            if(pointerActive || mouseDown)focus=-1;
+            if(academyOpen) {
+                academyOpen=false;
+                pointerActive=false;
+            } else {
+                terminalOpen=false;
+                if(pointerActive || mouseDown)focus=-1;
+            }
             return Action::None;
         }
-        const int old=row;
+        int& selection=academyOpen?lesson:row;
+        const int count=academyOpen?int(academy::count):int(ItemCount);
+        const int old=selection;
         const int step=MenuVerticalStep();
         const int scroll=ui.over(ui.panel)?wheelStep(GetMouseWheelMove()):0;
         const int side=int(IsKeyPressed(KEY_RIGHT)||IsKeyPressed(KEY_D)||PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT))
                      - int(IsKeyPressed(KEY_LEFT)||IsKeyPressed(KEY_A)||PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT));
-        if(scroll) {
-            const int from=row<Difficulty?row:scene.signal.preview;
-            row=scene.signal.preview=(from+scroll+Difficulty)%Difficulty;
+        if(scroll && !academyOpen) {
+            const int from=row<flightCount?row:scene.signal.preview;
+            row=scene.signal.preview=(from+scroll+flightCount)%flightCount;
             browsed=true;
-        } else if(step)row=(row+step+ItemCount)%ItemCount;
-        if(side && row>=Compare)row=row==Compare?History:Compare;
+        } else if(step || scroll)selection=(selection+(scroll?scroll:step)+count)%count;
+        if(!academyOpen && side && row>=Compare)row=row==Compare?History:Compare;
         if(step || side || scroll)pointerActive=false;
         bool click=false;
         if(mouseDown || (!scroll && Vector2LengthSqr(GetMouseDelta())>0)) {
             pointerActive=true;
-            for(int i=0;i<ItemCount;i++) {
-                if(ui.over(ui.items[i])) {row=i;click=mouseDown;break;}
+            for(int i=0;i<count;i++) {
+                if(ui.over(academyOpen?ui.lessonRow(i):ui.items[i])) {selection=i;click=mouseDown;break;}
             }
         }
         const bool accept=click || ConfirmPressed();
+        if(academyOpen) {
+            if(accept) {
+                PlaySfx(SfxId::MENU_CONFIRM);
+                return Action::Train;
+            }
+            if(old!=lesson && !pointerActive)PlaySfx(SfxId::MENU_NAVIGATE);
+            return Action::None;
+        }
         if(accept && row!=Difficulty) {
-            terminalOpen=false;
             PlaySfx(SfxId::MENU_CONFIRM);
+            if(row==Academy) {
+                academyOpen=true;
+                pointerActive=false;
+                lesson=0;
+                while(lesson<academy::count && academy::completed(lesson))++lesson;
+                if(lesson==academy::count)lesson=0;
+                return Action::None;
+            }
+            terminalOpen=false;
             if(row==History)return Action::History;
             if(row==Compare)return Action::CompareShips;
             if(row==missionRow && !mission)return Action::None;
@@ -526,8 +555,8 @@ struct ArcadeHangar::State {
         }
         for(int i=0;i<12;i++)line(x+w/2-57+i*10,y+594,x+w/2-61+i*10,y+604,ink,5);
         for(int i=0;i<3;i++)DrawRectangleRec({x+5+i*19,y+597,14,4},i==0?mint:trim);
-        icon(Command,{x+16,y+31},mint);
-        text("COMMAND TERMINAL",x+40,y+17,24,frost);
+        icon(academyOpen?Launch:Command,{x+16,y+31},mint);
+        text(academyOpen?"FLIGHT ACADEMY":"COMMAND TERMINAL",x+40,y+17,24,frost);
         for(int i=0;i<5;i++) {
             float h=5+3*i;
             DrawRectangleRec({x+w-96+i*7,y+39-h,4,h},i<4?mint:trim);
@@ -535,6 +564,44 @@ struct ArcadeHangar::State {
         const Color cross=ui.over(ui.close)?mint:pale;
         DrawRectangleRec(ui.close,ink);
         DrawRectangleLinesEx(ui.close,1,ui.over(ui.close)?mint:trim);
+        int cleared=0;
+        for(int i=0;i<academy::count;++i)if(academy::completed(i))++cleared;
+        const auto progress=[&](){return TextFormat("%d / %d COMPLETE",cleared,int(academy::count));};
+        if(academyOpen) {
+            for(int s:{-1,1})line(ui.close.x+23,y+31+8*s,ui.close.x+15,y+31,cross,2.3f);
+            text("TRAINING MISSIONS",x+8,y+73,15,mint);
+            right(progress(),x+w-10,y+73,15,mint);
+            for(int i=0;i<academy::count;++i) {
+                const auto r=ui.lessonRow(i);
+                const bool hot=lesson==i,done=academy::completed(i);
+                line(x,r.y,x+w,r.y,grid);
+                if(hot) {
+                    DrawRectangleRec(r,Fade(mint,.14f));
+                    DrawRectangleLinesEx(r,1.5f,mint);
+                    DrawRectangleRec({x,r.y,4,r.height},mint);
+                    for(int dy:{-6,6})line(x+w-24,r.y+24+dy,x+w-18,r.y+24,mint,2.4f);
+                }
+                const Vector2 p{x+31,r.y+35};
+                if(done) {
+                    DrawCircleV(p,15,mint);
+                    line(p.x-7,p.y,p.x-2,p.y+5,ink,2.5f);
+                    line(p.x-2,p.y+5,p.x+7,p.y-5,ink,2.5f);
+                } else {
+                    DrawRing(p,14,15.5f,0,360,32,hot?mint:dim);
+                    centre(TextFormat("%d",i+1),{p.x-15,p.y-15,30,30},17,hot?mint:frost);
+                }
+                text(academy::titles[i],x+59,r.y+10,21,hot?mint:frost);
+                const char* detail=academy::descriptions[i];
+                int size=16;
+                while(size>12 && ArcadeWidth(detail,size)>w-69)--size;
+                text(detail,x+59,r.y+39,size,pale);
+            }
+            line(x,y+528,x+w,y+528,grid);
+            const bool pad=ArcadePad()>=0;
+            text(pad?PAD_EAST_TEXT "   Back":"Esc   Back",x+10,y+546,16,pale);
+            right(pad?PAD_SOUTH_TEXT "   Start mission":"Enter   Start mission",x+w-10,y+546,16,mint);
+            return;
+        }
         for(int s:{-1,1})line(ui.close.x+13,y+31-7*s,ui.close.x+27,y+31+7*s,cross,2.3f);
 
         text("ASSIGN TO LAUNCH BAY",x+8,y+73,15,mint);
@@ -554,8 +621,8 @@ struct ArcadeHangar::State {
             line(x,r.y,x+w,r.y,grid);
             if(current)DrawRectangleRec({x,r.y+2,4,r.height-4},mint);
             if(hot)DrawRectangleLinesEx(r,1.5f,mint);
-            flightIcon(i,{x+34,r.y+34},current||hot?mint:dim);
-            text(modes[i],x+69,r.y+7,22,current?mint:frost);
+            flightIcon(i,{x+34,r.y+31},current||hot?mint:dim);
+            text(modes[i],x+69,r.y+5,22,current?mint:frost);
             const char* detail=descriptions[i];
             if(i==int(Flight::Asteroids)) {
                 const int best=GetAsteroids100Best(runDifficulty);
@@ -565,45 +632,53 @@ struct ArcadeHangar::State {
                     detail=TextFormat("100-clear sprint    /    Best  %s",time);
                 }
             }
-            text(detail,x+69,r.y+37,16,pale);
-            if(current)assigned(r.y+12,mint);
+            text(detail,x+69,r.y+33,16,pale);
+            if(current)assigned(r.y+10,mint);
         }
-        line(x,y+307,x+w,y+307,grid);
+        line(x,y+281,x+w,y+281,grid);
         const float pulse=.5f+.5f*sinf(scene.time*5);
-        DrawCircleV({x+14,y+326},7,Fade(gold,.10f+.15f*pulse));
-        DrawCircleV({x+14,y+326},3.4f,gold);
-        text(transmission>0?"INCOMING MISSION":"LIVE MISSION",x+29,y+317,15,gold);
+        DrawCircleV({x+14,y+298},7,Fade(gold,.10f+.15f*pulse));
+        DrawCircleV({x+14,y+298},3.4f,gold);
+        text(transmission>0?"INCOMING MISSION":"LIVE MISSION",x+29,y+289,15,gold);
         if(mission) {
             const auto r=ui.items[missionRow];
             const bool hot=highlighted(missionRow),current=scene.flightMode==missionRow;
             const auto& ace=*mission->pilot;
             const auto face=ace.portrait?*ace.portrait:Texture2D{};
-            right(TextFormat("%s   /   30s PATROL",mission->fleet),x+w-10,y+317,15,gold);
+            right(TextFormat("%s   /   30s PATROL",mission->fleet),x+w-10,y+289,15,gold);
             DrawRectangleRec(r,Fade(gold,hot?.18f:current?.13f:.065f));
             DrawRectangleLinesEx(r,hot?2:1,Fade(gold,hot?1.f:current?.78f:.44f));
             if(current)DrawRectangleRec({x,r.y,4,r.height},gold);
-            const Rectangle photo{x+13,r.y+11,90,90};
+            const Rectangle photo{x+12,r.y+9,76,76};
             DrawRectangleRec(photo,ink);
             if(face.id)DrawTexturePro(face,{0,0,float(face.width),float(face.height)},photo,{},0,WHITE);
-            else flightIcon(missionRow,{photo.x+45,photo.y+45},gold);
-            for(int i=1;i<90;i+=4)line(photo.x,photo.y+i,photo.x+90,photo.y+i,Fade(ink,.24f));
+            else flightIcon(missionRow,{photo.x+photo.width/2,photo.y+photo.height/2},gold);
+            for(int i=1;i<photo.height;i+=4)line(photo.x,photo.y+i,photo.x+photo.width,photo.y+i,Fade(ink,.24f));
             if(transmission>1.9f) {
-                const float scan=photo.y+90*ramp(0,.6f,2.5f-transmission);
-                line(photo.x,scan,photo.x+90,scan,Fade(gold,.8f),2);
+                const float scan=photo.y+photo.height*ramp(0,.6f,2.5f-transmission);
+                line(photo.x,scan,photo.x+photo.width,scan,Fade(gold,.8f),2);
             }
             for(int a:{0,1})for(int b:{0,1}) {
-                const float u=photo.x+90*a,v=photo.y+90*b;
+                const float u=photo.x+photo.width*a,v=photo.y+photo.height*b;
                 line(u,v,u+(a?-11:11),v,gold,2);
                 line(u,v,u,v+(b?-11:11),gold,2);
             }
-            text(modes[missionRow],x+119,r.y+9,23,gold);
-            if(current)assigned(r.y+14,gold);
+            text(modes[missionRow],x+102,r.y+6,23,gold);
+            if(current)assigned(r.y+10,gold);
             const char* target=TextFormat("%s  /  %s",ace.name,mission->ship);
             int size=18;
-            while(size>13 && ArcadeWidth(target,size)>w-129)--size;
-            text(target,x+119,r.y+42,size,frost);
-            text(mission->briefing,x+119,r.y+76,16,pale);
+            while(size>13 && ArcadeWidth(target,size)>w-113)--size;
+            text(target,x+102,r.y+35,size,frost);
+            text(mission->briefing,x+102,r.y+64,16,pale);
         }
+        const auto training=ui.items[Academy];
+        const bool active=highlighted(Academy);
+        DrawRectangleRec(training,Fade(mint,active?.18f:.07f));
+        DrawRectangleLinesEx(training,active?2:1,active?mint:grid);
+        icon(Launch,{x+25,training.y+22},mint);
+        text("Flight Academy",x+51,training.y+10,20,active?mint:frost);
+        right(progress(),x+w-39,training.y+14,14,mint);
+        for(int dy:{-6,6})line(x+w-24,training.y+22+dy,x+w-18,training.y+22,mint,2.4f);
         const auto diff=ui.items[Difficulty];
         const bool hot=highlighted(Difficulty);
         DrawRectangleRec(diff,Fade(mint,hot?.13f:.045f));
@@ -698,9 +773,14 @@ ArcadeHangar::ArcadeHangar()=default;
 ArcadeHangar::~ArcadeHangar() { Unload(); }
 void ArcadeHangar::Open(int hull,bool landing,bool won) {
     launchPending=false;
+    pendingLesson=-1;
     pending=IsShipUnlocked(hull)?hull:SelectedShip();
     arrival=landing;
     victory=won;
+}
+void ArcadeHangar::OpenAcademy(int hull,int lesson) {
+    Open(hull);
+    pendingLesson=std::clamp(lesson,0,int(academy::count)-1);
 }
 const wingMission::Posting* ArcadeHangar::WingMission() const {
     return state?state->mission:nullptr;
@@ -718,6 +798,7 @@ void ArcadeHangar::LaunchFromSelection(int hull,const wingMission::Posting* miss
     launchPending=true;
 }
 int ArcadeHangar::SelectedShip() const { return state?state->homeHull:0; }
+int ArcadeHangar::SelectedLesson() const { return state?state->lesson:0; }
 ArcadeHangar::Flight ArcadeHangar::SelectedFlight() const {
     return state?Flight(state->scene.flightMode):Flight::RiftFight;
 }
@@ -741,12 +822,19 @@ ArcadeHangar::Action ArcadeHangar::Frame(FlightDeck& deck,CosmoXScreen& workshop
         s.scene.departure=-1;
         s.scene.terminal=0;
         s.pilotView=s.hoverPilot=s.pressedPilot=0;
-        s.dragging=s.terminalOpen=s.pointerActive=false;
+        s.dragging=s.terminalOpen=s.academyOpen=s.pointerActive=false;
         s.pressed=s.focus=-1;
         // An excursion to the workshop and back continues the same berth clock.
         const bool changed=s.scene.hull!=pending;
         if(arrival)s.scene.resetView();
         s.select(pending,workshop,arrival);
+        if(pendingLesson>=0) {
+            s.focus=Command;
+            s.row=Academy;
+            s.lesson=pendingLesson;
+            s.academyOpen=s.terminalOpen=true;
+            pendingLesson=-1;
+        }
         s.scene.docks.setPersonalBest(GetBestRiftScore());
         auto& exterior=s.scene.docks.exterior;
         exterior.load();

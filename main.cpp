@@ -18,6 +18,7 @@
 #endif
 #include "mainMenu.hpp"
 #include "arcadeHangar.hpp"
+#include "academy.hpp"
 #include "classicRift.hpp"
 #include "wingMission.hpp"
 #include "cosmoXScreen.hpp"
@@ -194,6 +195,12 @@ int main(int argc, char* argv[]) {
                     else TraceLog(LOG_WARNING,"Could not open CosmoX for ship %d",hull);
                     break;
                 case Action::History: currentScreen = RUN_HISTORY; break;
+                case Action::Train:
+                    wingMission::latch(nullptr);
+                    arcade3d::prepare(flightDeck);
+                    academy::start(hangar.SelectedLesson());
+                    currentScreen = GAME;
+                    break;
                 case Action::CompareShips:
                 case Action::Launch:
                     asteroidsMode = hangar.SelectedFlight() == ArcadeHangar::Flight::Asteroids;
@@ -323,7 +330,7 @@ int main(int argc, char* argv[]) {
             case GAME:
             case ASTEROIDS:
                 game.Update();
-                if (enemiesOn && !asteroidsMode) {
+                if (enemiesOn && !asteroidsMode && !academy::active()) {
                     auto cue = score::forWave(GetEnemyWave(), campaign::raiderHuntActive(), wingLeaderChallenge,
                                               GetRiftEncounterStatus(), game.cardDraftOpen,
                                               player.ship.allegiance, GetRiftRival());
@@ -350,6 +357,13 @@ int main(int argc, char* argv[]) {
                     }
                 }
                 if (!game.returnToMainMenu) game.Draw();
+                else if (academy::active()) {
+                    const int lesson = academy::lesson;
+                    academy::leave();
+                    hangar.OpenAcademy(player.starshipType, lesson);
+                    currentScreen = OPEN_DECK;
+                    SaveGameData();
+                }
                 else {
                     FinalizeRunCredits();
                     UpdateHighScores();
@@ -425,6 +439,7 @@ int main(int argc, char* argv[]) {
         if (game.gameOver) command.finishRaiderHunt(campaign::endRaiderHunt(false));
         else campaign::endRaiderHunt(true);
     }
+    if (academy::active()) academy::leave();
     if (arcadeEntered) SaveGameData();
     workshop.Unload();
     hangar.Unload();

@@ -1,4 +1,5 @@
 #include "riftTraps.hpp"
+#include "academy.hpp"
 #include "playtestLog.hpp"
 #include "arcadeInput.hpp"
 #include "arcadeText.hpp"
@@ -21,6 +22,7 @@
 #include "textures.hpp"
 #include <raymath.h>
 #include <rlgl.h>
+#include <algorithm>
 #include <cstdio>
 #include <cmath>
 #include <cstring>
@@ -719,16 +721,7 @@ bool IsLegendaryDraftOpen() {
     return riftGear::captureOpen() || (draftOpen && currentDraftRarity == UpgradeRarity::LEGENDARY);
 }
 
-void CheckCardDraftTrigger() {
-    if (IsCardDraftOpen() || game.gameOver) return;
-    if (!enemiesOn || asteroidsMode) return;
-    if (currentRun.draftScrap < nextDraftMilestone) return;
-
-    FillDraftCards();
-    for (int i = 0; i <= repairIndex; ++i) {
-        const auto& card = draftCards[i];
-        LogPlaytestEvent("card_offered", GetUpgradeRarityName(card.rarity), card.title, card.upgradeId);
-    }
+static void OpenDraft() {
     draftOpenedAt = GetTime();
     draftOpen = true;
     draftSelection = 0;
@@ -737,8 +730,41 @@ void CheckCardDraftTrigger() {
     PlaySfx(IsLegendaryDraftOpen() ? SfxId::LEGENDARY_DRAFT_OPEN : SfxId::CARD_DRAFT_OPEN);
 }
 
+void OpenAcademyFusionDraft() {
+    if (academy::lesson != academy::Engineering || IsCardDraftOpen() || game.gameOver) return;
+    constexpr auto blades = riftGear::Kind::Blades;
+    repairIndex = 1;
+    currentDraftRarity = UpgradeRarity::COMMON;
+    draftCards[0] = {riftGear::id(blades), riftGear::name(blades), "", currentDraftRarity};
+    OpenDraft();
+}
+
+void CheckCardDraftTrigger() {
+    if (IsCardDraftOpen() || game.gameOver) return;
+    if (!enemiesOn || asteroidsMode) return;
+    if (currentRun.draftScrap < nextDraftMilestone) return;
+
+    if (academy::active()) {
+        if (academy::lesson != academy::Salvage || academy::upgradeChosen) return;
+        // The first common upgrades follow Full Repair in the normal pool.
+        repairIndex = CARD_DRAFT_COUNT;
+        currentDraftRarity = UpgradeRarity::COMMON;
+        std::copy_n(upgradePool + 1, repairIndex - 1, draftCards);
+        constexpr auto drones = riftGear::Kind::Repair;
+        draftCards[repairIndex - 1] = {riftGear::id(drones), riftGear::name(drones), "", currentDraftRarity};
+    } else {
+        FillDraftCards();
+        for (int i = 0; i <= repairIndex; ++i) {
+            const auto& card = draftCards[i];
+            LogPlaytestEvent("card_offered", GetUpgradeRarityName(card.rarity), card.title, card.upgradeId);
+        }
+    }
+    OpenDraft();
+}
+
 static Rectangle GetDraftCardRect(int index) {
     constexpr int margin = 52, gap = 16;
+    if (repairIndex == 1) return {(uiWidth - 340) / 2.f, 156, 340, 475};
     const float width = (uiWidth - 2 * margin - (repairIndex - 1) * gap) / float(repairIndex);
     if (index == repairIndex) return {margin, 653, uiWidth - 2 * margin, 68};
     return {margin + index * (width + gap), 156, width, 475};
@@ -765,10 +791,13 @@ static void ConfirmDraftSelection() {
             LogPlaytestEvent("repair", "upgrade_bonus", card.title, healed, repair);
         }
     }
-    // Raider Hunt retains its own reset-on-pick meter and campaign cargo.
-    if (campaign::raiderHuntActive()) currentRun.draftScrap = 0;
-    else currentRun.draftScrap -= nextDraftMilestone;
-    nextDraftMilestone += SCRAP_MILESTONE_STEP;
+    if (academy::lesson == academy::Salvage) academy::upgradeChosen = applied;
+    // Engineering supplies the second component for free.
+    if (academy::lesson != academy::Engineering) {
+        if (campaign::raiderHuntActive()) currentRun.draftScrap = 0;
+        else currentRun.draftScrap -= nextDraftMilestone;
+        nextDraftMilestone += SCRAP_MILESTONE_STEP;
+    }
     LogPlaytestEvent("card_chosen", GetUpgradeRarityName(card.rarity), card.title, card.upgradeId);
     PlaySfx(SfxId::UPGRADE_SELECT);
     TriggerEmpPulse(player.position);
@@ -801,7 +830,7 @@ void UpdateCardDraft() {
         if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT))
             draftSelection = (draftSelection + 1) % repairIndex;
         lastCard = draftSelection;
-        if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN))
+        if (!academy::active() && (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN)))
             draftSelection = repairIndex;
     } else if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W) || PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_UP)) {
         draftSelection = lastCard;
@@ -809,7 +838,8 @@ void UpdateCardDraft() {
     if (draftSelection != previousSelection) {
         PlaySfx(IsLegendaryDraftOpen() ? SfxId::LEGENDARY_DRAFT_MOVE : SfxId::CARD_DRAFT_MOVE);
     }
-    for (int i = 0; i <= repairIndex; i++) {
+    const int choiceCount = repairIndex + int(!academy::active());
+    for (int i = 0; i < choiceCount; i++) {
         if (IsKeyPressed(KEY_ONE + i)) {
             draftSelection = i;
             ConfirmDraftSelection();
@@ -823,7 +853,7 @@ void UpdateCardDraft() {
 
     if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return;
     const Vector2 mouse = Vector2Scale(GetMousePosition(), 1.0f / uiScale);
-    for (int i = 0; i <= repairIndex; i++) {
+    for (int i = 0; i < choiceCount; i++) {
         if (!CheckCollisionPointRec(mouse, GetDraftCardRect(i))) continue;
         draftSelection = i;
         ConfirmDraftSelection();
@@ -1240,8 +1270,12 @@ void DrawCardDraft() {
     const float slideY = -uiHeight * remaining * remaining * (1.0f - 1.45f * progress);
     rlPushMatrix();
     rlTranslatef(0, slideY, 0);
-    DrawArcadeText(TextFormat("%s DRAFT", GetUpgradeRarityName(currentDraftRarity)), 52, 39, 20, GetUpgradeRarityColor(currentDraftRarity));
-    DrawArcadeText("Choose an upgrade", 50, 72, 45, cardInk);
+    const bool engineering = academy::lesson == academy::Engineering;
+    const char* heading = academy::active()
+        ? TextFormat("FLIGHT ACADEMY   /   %s", academy::titles[academy::lesson])
+        : TextFormat("%s DRAFT", GetUpgradeRarityName(currentDraftRarity));
+    DrawArcadeText(heading, 52, 39, 20, GetUpgradeRarityColor(currentDraftRarity));
+    DrawArcadeText(engineering ? "Fit Orbital Blades" : "Choose an upgrade", 50, 72, 45, cardInk);
     if (wingLeaderChallenge)
         DrawArcadeText(TextFormat("Upgrades repair %.0f%% of max hull", 100.f * WING_LEADER_UPGRADE_REPAIR),
                        52, 126, 17, gainInk);
@@ -1253,6 +1287,20 @@ void DrawCardDraft() {
         for (int i = 0; i < gear.count; ++i)
             DrawEquipmentSlotIcon(gear.slots[i], {float(x - 28 - 38*(gear.count-1-i)),54}, 28, gainInk);
     }
+    for (int i = 0; i < repairIndex; ++i)
+        DrawDraftCard(draftCards[i], GetDraftCardRect(i), i == draftSelection);
+    if (academy::active()) {
+        const char* tip = engineering
+            ? "Orbital Blades can combine with your Impact Shield to form Juggernaut."
+            : TextFormat("%d scrap earned this pick. In Rift Fight you can choose a full repair instead.", nextDraftMilestone);
+        DrawArcadeText(tip, (uiWidth - ArcadeWidth(tip, 22)) / 2, 671, 22, gainInk);
+        const char* controls = ArcadePad() >= 0
+            ? (engineering ? PAD_SOUTH_TEXT "   Fit Orbital Blades" : "Left / Right   Browse cards      " PAD_SOUTH_TEXT "   Choose")
+            : (engineering ? "Enter   Fit Orbital Blades" : "A / D   Browse cards      Enter   Choose");
+        DrawArcadeText(controls, (uiWidth - ArcadeWidth(controls, 17)) / 2, 754, 17, quietInk);
+        rlPopMatrix();
+        return;
+    }
     char total[16], target[16];
     FormatCreditsWithCommas(currentRun.totalScrap, total, sizeof(total));
     const int next = GetNextUpgradeTotal();
@@ -1263,8 +1311,6 @@ void DrawCardDraft() {
         ? TextFormat("%s scrap   ·   Next upgrade ready", total)
         : TextFormat("%s scrap   ·   Next upgrade at %s   (%d more)", total, target, next - currentRun.totalScrap);
     DrawArcadeText(scrap, uiWidth - 52 - ArcadeWidth(scrap, 20), 92, 20, quietInk);
-    for (int i = 0; i < repairIndex; ++i)
-        DrawDraftCard(draftCards[i], GetDraftCardRect(i), i == draftSelection);
     const auto r = GetDraftCardRect(repairIndex);
     Panel(r, draftSelection == repairIndex);
     DrawUpgradeIcon(0, {r.x + 35, r.y + 34}, 26, gainInk);

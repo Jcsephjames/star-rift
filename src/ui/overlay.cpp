@@ -1,4 +1,5 @@
 #include "overlay.hpp"
+#include "academy.hpp"
 #include "arcadeInput.hpp"
 #include "arcadeModels.hpp"
 #include "arcadeScrap.hpp"
@@ -488,7 +489,7 @@ void guidance(const Player& pilot) {
 void DrawGameOverlay(const Player& player, float life, float boost, bool isStalled,
                      int score, int totalScrap, float time) {
     const bool live = !game.pauseMenuOpen && !game.cardDraftOpen && !game.gameOver;
-    if (asteroidsMode || enemiesOn) {
+    if (!academy::active() && (asteroidsMode || enemiesOn)) {
         runStats(score, totalScrap, time, live);
         encounterHeader(live);
     }

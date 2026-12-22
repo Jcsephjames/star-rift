@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "game.hpp"
+#include "academy.hpp"
 #include "classicRift.hpp"
 #include "raiderHunt.hpp"
 #include "raiderWings.hpp"
@@ -58,7 +59,7 @@ void Game::InitGame()
     InitRunModifiers();
     const bool hunt = campaign::raiderHuntActive();
     if (hunt || asteroidsMode || wingLeaderChallenge) classicRiftFight = false;
-    riftGear::reset((wingLeaderChallenge || riftGear::cardsEnabled) &&
+    riftGear::reset((academy::active() || wingLeaderChallenge || riftGear::cardsEnabled) &&
                     !classicRiftFight && enemiesOn && !asteroidsMode && !hunt);
     riftGear::resetDrones();
     riftGear::resetInterceptors();
@@ -69,10 +70,10 @@ void Game::InitGame()
     if (hunt) runMods.campaignHull = campaign::raiderFlight().player.maxHp;
     InitCardDraft();
     InitPauseMenu();
-    if (!hunt) InitRunSummarySnapshot();
+    if (!hunt && !academy::active()) InitRunSummarySnapshot();
     game.cardDraftOpen = false;
-    game.runCreditsFinalized = false;
-    if (!hunt) lastRunCredits = {};
+    game.runCreditsFinalized = academy::active();
+    if (!hunt && !academy::active()) lastRunCredits = {};
     player.InitPlayer();
     InitBombs();
     
@@ -95,7 +96,7 @@ void Game::InitGame()
     currentRun.score = 0;
     currentRun.kills = 0;
     currentRun.combat = {};
-    currentRun.combat.enabled = enemiesOn && !asteroidsMode && !hunt;
+    currentRun.combat.enabled = enemiesOn && !asteroidsMode && !hunt && !academy::active();
     currentRun.totalScrap = 0;
     currentRun.draftScrap = 0;
     currentRun.time = 0.0f;
@@ -104,8 +105,12 @@ void Game::InitGame()
         InitAsteroids();
     }
     const auto rival = hunt ? InitRaiderEnemies() : enemiesOn ? InitEnemies() : ShipAllegiance::NEUTRAL;
-    backdrop.start(enemiesOn && !asteroidsMode && !hunt && !wingLeaderChallenge,
+    backdrop.start(enemiesOn && !asteroidsMode && !hunt && !wingLeaderChallenge && !academy::active(),
                    static_cast<std::uint32_t>(static_cast<std::uint64_t>(GetTime()*1000)));
+    if (academy::active()) {
+        radio.Stop();
+        return;
+    }
     if (hunt) radio.StartCampaign(campaign::raiderFlight());
     else radio.Start(player.ship.allegiance, rival, asteroidsMode);
     StartPlaytestLog();
@@ -215,6 +220,10 @@ void Game::Update()
     }
 
     if (gameOver) {
+        if (academy::active()) {
+            academy::updateResult(deltaTime);
+            return;
+        }
         arcade3d::updateDebris(deltaTime);
         UpdateEffects(deltaTime);
         if (DeathAnimating()) {
@@ -230,7 +239,7 @@ void Game::Update()
 
     // B is reserved for the second active item in flight, even before pickup.
     const bool choiceOpen = riftGear::captureOpen() || riftGear::choice.open();
-    if (PausePressed() || (choiceOpen ? IsKeyPressed(KEY_ESCAPE)
+    if (PausePressed() || (academy::active() ? BackPressed() : choiceOpen ? IsKeyPressed(KEY_ESCAPE)
                                       : BackPressed(cardDraftOpen || !riftGear::rack.enabled))) {
         OpenPauseMenu();
         LogPlaytestEvent("pause", "opened");
@@ -267,7 +276,7 @@ void Game::UpdateFlight(float deltaTime, bool hunt) {
 
     // GAME UPDATES
     TimerLogic(deltaTime);
-    if (!hunt) UpdateShipStats(deltaTime);
+    if (!hunt && !academy::active()) UpdateShipStats(deltaTime);
     UpdateMomentum(deltaTime);
     UpdateShipPassives(deltaTime);
     if (riftGear::rack.enabled) UpdateEquipment(deltaTime);
@@ -326,12 +335,16 @@ void Game::UpdateFlight(float deltaTime, bool hunt) {
     }
 
     UpdateEngineExhaust(deltaTime);
-    SamplePlaytestLog(deltaTime);
+    if (!academy::active()) SamplePlaytestLog(deltaTime);
 
     // BACKGROUND UPDATE
     stars.Update(deltaTime);
     if (backdrop.active()) backdrop.update(GetEnemyWave(),deltaTime,GetRiftRival());
 
+    if (academy::active()) {
+        academy::update(deltaTime);
+        return;
+    }
     if (wingLeaderChallenge && player.life > 0 && GetEnemyWave() == RIFT_WING_WAVE && !IsBossEncounter()) {
         currentRun.combat.clearWave(currentRun.score);
         TriggerVictory("Wing leader defeated!");
@@ -426,6 +439,7 @@ void Game::Draw() {
 
     DrawBombs(view);
     DrawDecoyBeacon(view);
+    if (academy::active()) academy::drawMarkers();
     if (hunt) campaign::vex::draw(view);
 
     // PLAYER DRAW
@@ -461,9 +475,10 @@ void Game::Draw() {
 
     if (hunt) campaign::drawRaiderWingHud();
     if (pauseMenuOpen) DrawPauseMenu();
+    else if (academy::active()) academy::drawHud();
     else if (!hunt) DrawRunSummary();
 
-    if (!pauseMenuOpen && !cardDraftOpen && (!gameOver || hunt || (victory && !endlessMode))) radio.Draw();
+    if (!academy::active() && !pauseMenuOpen && !cardDraftOpen && (!gameOver || hunt || (victory && !endlessMode))) radio.Draw();
 
     if (debugging){
         DrawText("Game Started!", 5, 5, 15, GREEN);
@@ -487,6 +502,10 @@ float Game::DeathBurstTime() const {
 
 bool Game::BeginArcadeDeath() {
     if (player.life > 0.0f || gameOver) return false;
+    if (academy::active()) {
+        academy::fail();
+        return true;
+    }
 
     // Settle the run at the lethal hit, even if the player closes the game during the animation.
     gameOver = true;

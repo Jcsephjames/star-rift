@@ -7,6 +7,7 @@
 #include <stdio.h>
 
 #include "player.hpp"
+#include "academy.hpp"
 #include "riftEquipment.hpp"
 #include "riftMelee.hpp"
 #include "raiderHunt.hpp"
@@ -77,6 +78,7 @@ void Player::Update(float deltaTime)
     const float regen = runMods.boostRegenMult + (overdrive ? riftGear::overdriveRegen(overdrive) : 0.f);
     // Only shorten recovery. The manoeuvre itself still lasts half a second.
     roll.recoveryTime = flight::Roll::recovery * (factionPassives::active(ShipAllegiance::REBELLION) ? .75f : 1.f);
+    const bool wasRolling = roll.remaining > 0;
     const auto motion = flight::fly(position,
         {direction,roll,ship.boostTimer,ship.boostStaller,ship.boostResetTimer,travelVelocity},
         {GetEffectiveSpeed(),boostFactor,GetEffectiveBoostCapacity(),regen,
@@ -84,6 +86,10 @@ void Player::Update(float deltaTime)
          starshipType == campaign::lifelineId,
          overdrive ? riftGear::overdriveDistance() : flight::Roll::distance},controls,deltaTime,velocity);
     travelVelocity = motion.travel;
+    if (academy::lesson == academy::Evasive && !wasRolling && roll.remaining > 0) {
+        const float side = controls.roll ? float(controls.roll) : controls.dodge.x;
+        academy::evasion = (side > .5f) - (side < -.5f);
+    }
     rotationRate = roll.reversing() ? 0.f : controls.turnRate;
     isBraking = controls.brake && !roll.dodging();
     isBoosting = motion.boosting;
@@ -97,6 +103,7 @@ void Player::Update(float deltaTime)
     const Vector2 beforeWrap = position;
     position = WrapPosition(position, gameWidth, gameHeight);
     if (beforeWrap.x != position.x || beforeWrap.y != position.y) {
+        if (academy::lesson == academy::FirstFlight) academy::wrapped = true;
         const PlaytestContact origin{beforeWrap.x, beforeWrap.y, travelVelocity.x, travelVelocity.y, -1};
         LogPlaytestEvent("player_wrap", beforeWrap.x != position.x
             ? (beforeWrap.y != position.y ? "xy" : "x") : "y", "", 0, 0, 0, 0, &origin);

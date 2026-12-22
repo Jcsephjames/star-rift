@@ -1,4 +1,5 @@
 #include "fusionChoice.hpp"
+#include "academy.hpp"
 #include "fusionDiscovery.hpp"
 #include "saveData.hpp"
 #include "fusion/scene.hpp"
@@ -98,26 +99,32 @@ void updateFusionChoice() {
             choice={};
         return;
     }
-    const bool previous=choice.keep;
-    if (PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT) || IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A))
-        choice.keep=false;
-    if (PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT) || IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D))
-        choice.keep=true;
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        if (arcadeButtons::hovered(accept)) choice.keep=false;
-        if (arcadeButtons::hovered(decline)) choice.keep=true;
+    if (!academy::active()) {
+        const bool previous=choice.keep;
+        if (PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT) || IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A))
+            choice.keep=false;
+        if (PadNavPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT) || IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D))
+            choice.keep=true;
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if (arcadeButtons::hovered(accept)) choice.keep=false;
+            if (arcadeButtons::hovered(decline)) choice.keep=true;
+        }
+        if (previous!=choice.keep) PlaySfx(SfxId::CARD_DRAFT_MOVE);
+        if (BackPressed() || arcadeButtons::clicked(decline) || (ConfirmPressed() && choice.keep)) {
+            LogPlaytestEvent("fusion_declined",name(choice.recipe));
+            choice={};
+            PlaySfx(SfxId::MENU_NAVIGATE);
+            return;
+        }
     }
-    if (previous!=choice.keep) PlaySfx(SfxId::CARD_DRAFT_MOVE);
-    if (BackPressed() || arcadeButtons::clicked(decline) || (ConfirmPressed() && choice.keep)) {
-        LogPlaytestEvent("fusion_declined",name(choice.recipe));
-        choice={};
-        PlaySfx(SfxId::MENU_NAVIGATE);
-    } else if (ConfirmPressed() || arcadeButtons::clicked(accept)) {
+    if (ConfirmPressed() || arcadeButtons::clicked(accept)) {
         if (!combine(choice.recipe)) { choice={}; return; }
-        LogPlaytestEvent("fusion_combined",name(choice.recipe),"",rack.count);
-        if (!discovered(choice.recipe)) {
-            fusionDiscoveries.set(int(choice.recipe));
-            SaveGameData();
+        if (!academy::active()) {
+            LogPlaytestEvent("fusion_combined",name(choice.recipe),"",rack.count);
+            if (!discovered(choice.recipe)) {
+                fusionDiscoveries.set(int(choice.recipe));
+                SaveGameData();
+            }
         }
         choice.reveal=0;
         PlaySfx(SfxId::UPGRADE_SELECT);
@@ -153,7 +160,7 @@ void drawFusionChoice(FlightDeck& deck, Camera2D ui) {
 
     BeginMode2D(ui);
     for (int i=0;i<3;++i) DrawLineEx({56+i*13.f,66},{67+i*13.f,38},6,teal);
-    text("RIFT FIGHT   /   EQUIPMENT",110,52,21,paper);
+    text(academy::active() ? "FLIGHT ACADEMY   /   ENGINEERING TRIAL" : "RIFT FIGHT   /   EQUIPMENT",110,52,21,paper);
     right(fusion::mountsFor(preview.hull).name,1384,52,21,muted);
     DrawRectangle(56,88,1328,2,rule);
     DrawRectangle(56,88,74,3,teal);
@@ -174,7 +181,10 @@ void drawFusionChoice(FlightDeck& deck, Camera2D ui) {
     } else {
         const bool keep=choice.keep;
         action(accept,"Combine",keep?"":pad?PAD_SOUTH_TEXT:"Enter",!keep);
-        action(decline,"Keep separate",keep?(pad?PAD_SOUTH_TEXT:"Enter"):(pad?PAD_EAST_TEXT:"Back"),keep);
+        if (academy::active()) {
+            text("In Rift Fight you can also",302,554,18,muted,246);
+            text("keep both items separate.",302,580,18,muted,246);
+        } else action(decline,"Keep separate",keep?(pad?PAD_SOUTH_TEXT:"Enter"):(pad?PAD_EAST_TEXT:"Back"),keep);
     }
     equipmentBar(choice.recipe,pad);
     EndMode2D();

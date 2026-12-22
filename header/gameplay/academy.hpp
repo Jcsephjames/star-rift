@@ -25,4 +25,14 @@ inline bool active() { return lesson != count; }
 inline int tailHits = 0;
 inline bool leaderDefeated = false;
 inline bool upgradeChosen = false;
+inline bool wrapped = false;
+inline int evasion = 0;
+
+void start(int index);
+void leave();
+void update(float dt);
+void fail();
+void updateResult(float dt);
+void drawMarkers();
+void drawHud();
 }
