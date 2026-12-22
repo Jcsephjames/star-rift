@@ -14,6 +14,11 @@ const UnlockRequirement shipUnlockRequirements[MAX_SHIPS] = {
     { 6000  },  // 6 Death Fighter — elite tier
     { 10000 },  // 7 Shlasher — boss tier
     { 10000 },  // 8 Falcon — boss tier
+    { 0     },  // 9 Shrike — Outcast starter
+    { 0     },  // 10 Magpie — Outcast starter
+    { 3000  },  // 11 Jackdaw
+    { 6000  },  // 12 Rook
+    { 0     },  // 13 Lifeline prototype
 };
 
 void InitDefaultUnlocks() {
@@ -40,7 +45,7 @@ const char* GetUnlockRequirementText(int shipIndex) {
         return "Starter Ship";
     }
     static char buffer[64];
-    snprintf(buffer, sizeof(buffer), "%d Credits (Collections)",
+    snprintf(buffer, sizeof(buffer), "%d Credits (Flight Deck)",
              shipUnlockRequirements[shipIndex].creditCost);
     return buffer;
 }

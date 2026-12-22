@@ -8,41 +8,45 @@
 enum MetaItemId {
     META_NEON_TRAIL = 0,
     META_GOLD_HULL,
-    META_STARTING_HULL,
-    META_CRIMSON_HULL,
+    META_CRIMSON_HULL = 3,
     META_ION_TRAIL,
-    META_OVERCHARGED_CELLS,
-    META_MAGNETIC_SCOOP,
-    META_BOUNTY_SCANNER,
+    META_HAZARD_PAINT = 8,
+    META_EMBER_TRAIL,
+    META_SALVAGE_SIGNAL,
     META_ITEM_COUNT
 };
 
+class Game;
+enum class RunHistoryMode;
+
+struct RunCredits {
+    static constexpr int perKill = 2, perWave = 8, secondsPerCredit = 2;
+    static constexpr int scrapPerCredit = 25, pointsPerCredit = 1000, asteroidScrapPerCredit = 4;
+    static constexpr int minimum = 5;
+
+    int kills = 0, scrap = 0, score = 0, time = 0, wave = 0, bonus = 0, topUp = 0;
+    int total() const { return kills + scrap + score + time + wave + bonus + topUp; }
+};
+
 extern int playerCredits;
-extern int lastRunCreditsEarned;
+extern RunCredits lastRunCredits;
 extern int riftVictories;
 extern int asteroidsVictories;
 
 void InitMetaProgression();
 bool IsMetaOwned(int itemId);
-void SetMetaOwned(int itemId, bool owned);
 bool IsMetaEnabled(int itemId);
-bool IsMetaCosmetic(int itemId);
-bool TryToggleMetaItem(int itemId);
 int GetMetaOwnedBitmask();
 void ApplyMetaOwnedBitmask(int mask);
 int GetMetaEnabledBitmask();
 void ApplyMetaEnabledBitmask(int mask);
-bool TryPurchaseMetaItem(int itemId);
-const char* GetMetaItemName(int itemId);
-const char* GetMetaItemDescription(int itemId);
-int GetMetaItemCost(int itemId);
-void AwardRunCredits(int kills, int scrap, float timeSeconds, int wave, bool victory = false);
+RunCredits CalculateRunCredits(const Game& run, RunHistoryMode mode, int wave, bool victory);
 void FinalizeRunCredits();
 void DrawCreditsBadge(int x, int y, int fontSize = 18);
 
 enum class CreditGoalLocation {
-    HANGAR,
-    COLLECTIONS
+    COSMETICS,
+    FLIGHT_DECK
 };
 
 struct CreditGoal {

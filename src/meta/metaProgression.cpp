@@ -1,190 +1,119 @@
 #include "metaProgression.hpp"
+#include "arcadeCosmox.hpp"
 #include "globals.hpp"
 #include "saveData.hpp"
 #include "game.hpp"
+#include "classicRift.hpp"
 #include "enemies.hpp"
+#include "asteroids.hpp"
 #include "runHistory.hpp"
 #include "player.hpp"
 #include "unlocks.hpp"
 #include <cstdio>
-#include <climits>
 
 extern Game game;
 
 int playerCredits = 0;
-int lastRunCreditsEarned = 0;
+RunCredits lastRunCredits;
 int riftVictories = 0;
 int asteroidsVictories = 0;
 
-static bool metaOwned[META_ITEM_COUNT] = { false };
-static bool metaEnabled[META_ITEM_COUNT] = { false };
+// Read the old shop bits solely for importing an existing pilot. Keep the
+// original bit positions for old builds, including gaps for retired upgrades.
+static int legacyOwned=0,legacyEnabled=0;
+static constexpr int bit(int id) { return id>=0 && id<META_ITEM_COUNT ? (1<<id) : 0; }
+static constexpr int paints=bit(META_HAZARD_PAINT)|bit(META_GOLD_HULL)|bit(META_CRIMSON_HULL);
+static constexpr int trails=bit(META_EMBER_TRAIL)|bit(META_ION_TRAIL)|bit(META_NEON_TRAIL);
 
-static struct MetaItemDef {
-    const char* name;
-    const char* description;
-    int cost;
-    bool cosmetic;
-} metaItems[META_ITEM_COUNT] = {
-    { "Neon Trail", "Neon-colored engine exhaust", 500, true },
-    { "Gold Hull", "Cosmetic gold ship tint", 750, true },
-    { "Reinforced Frame", "Permanent +5 max hull", 1000, false },
-    { "Crimson Hull", "Cosmetic crimson ship tint", 850, true },
-    { "Ion Trail", "Cool blue ion engine exhaust", 650, true },
-    { "Overcharged Cells", "Permanent +1 laser damage", 1250, false },
-    { "Magnetic Scoop", "Permanent +30% pickup radius", 1100, false },
-    { "Bounty Scanner", "Permanent +15% run credits", 1500, false }
-};
-
-void InitMetaProgression() {
-    for (int i = 0; i < META_ITEM_COUNT; i++) {
-        metaOwned[i] = false;
-        metaEnabled[i] = false;
-    }
-}
-
-bool IsMetaOwned(int itemId) {
-    if (itemId < 0 || itemId >= META_ITEM_COUNT) return false;
-    return metaOwned[itemId];
-}
-
-void SetMetaOwned(int itemId, bool owned) {
-    if (itemId < 0 || itemId >= META_ITEM_COUNT) return;
-    metaOwned[itemId] = owned;
-    if (!owned) {
-        metaEnabled[itemId] = false;
-    }
-}
-
-bool IsMetaEnabled(int itemId) {
-    if (itemId < 0 || itemId >= META_ITEM_COUNT) return false;
-    return metaOwned[itemId] && metaEnabled[itemId];
-}
-
-bool IsMetaCosmetic(int itemId) {
-    if (itemId < 0 || itemId >= META_ITEM_COUNT) return false;
-    return metaItems[itemId].cosmetic;
-}
-
-bool TryToggleMetaItem(int itemId) {
-    if (itemId < 0 || itemId >= META_ITEM_COUNT) return false;
-    if (!metaOwned[itemId] || !metaItems[itemId].cosmetic) return false;
-
-    metaEnabled[itemId] = !metaEnabled[itemId];
-    SaveGameData();
-    return true;
-}
-
-bool TryPurchaseMetaItem(int itemId) {
-    if (itemId < 0 || itemId >= META_ITEM_COUNT) return false;
-    if (metaOwned[itemId]) return false;
-    if (playerCredits < metaItems[itemId].cost) return false;
-
-    playerCredits -= metaItems[itemId].cost;
-    metaOwned[itemId] = true;
-    if (metaItems[itemId].cosmetic) {
-        metaEnabled[itemId] = true;
-    }
-    SaveGameData();
-    return true;
-}
-
-int GetMetaOwnedBitmask() {
-    int mask = 0;
-    for (int i = 0; i < META_ITEM_COUNT; i++) {
-        if (metaOwned[i]) mask |= (1 << i);
-    }
-    return mask;
-}
-
+void InitMetaProgression() { legacyOwned=legacyEnabled=0; }
+bool IsMetaOwned(int id) { return (legacyOwned&bit(id))!=0; }
+bool IsMetaEnabled(int id) { return (legacyEnabled&bit(id))!=0; }
+int GetMetaOwnedBitmask() { return legacyOwned; }
+int GetMetaEnabledBitmask() { return legacyEnabled; }
 void ApplyMetaOwnedBitmask(int mask) {
-    for (int i = 0; i < META_ITEM_COUNT; i++) {
-        metaOwned[i] = (mask & (1 << i)) != 0;
-        if (!metaOwned[i]) {
-            metaEnabled[i] = false;
-        }
-    }
+    legacyOwned=mask<0 ? 0 : mask&(paints|trails|bit(META_SALVAGE_SIGNAL));
+    legacyEnabled&=legacyOwned;
 }
-
-int GetMetaEnabledBitmask() {
-    int mask = 0;
-    for (int i = 0; i < META_ITEM_COUNT; i++) {
-        if (metaEnabled[i]) mask |= (1 << i);
-    }
-    return mask;
-}
-
 void ApplyMetaEnabledBitmask(int mask) {
-    for (int i = 0; i < META_ITEM_COUNT; i++) {
-        metaEnabled[i] = metaOwned[i] && (mask & (1 << i)) != 0;
-    }
+    legacyEnabled=mask<0 ? 0 : mask&legacyOwned;
+    if (IsMetaEnabled(META_HAZARD_PAINT)) legacyEnabled&=~(bit(META_GOLD_HULL)|bit(META_CRIMSON_HULL));
+    else if (IsMetaEnabled(META_GOLD_HULL)) legacyEnabled&=~bit(META_CRIMSON_HULL);
+    if (IsMetaEnabled(META_EMBER_TRAIL)) legacyEnabled&=~(bit(META_ION_TRAIL)|bit(META_NEON_TRAIL));
+    else if (IsMetaEnabled(META_ION_TRAIL)) legacyEnabled&=~bit(META_NEON_TRAIL);
 }
 
-const char* GetMetaItemName(int itemId) {
-    if (itemId < 0 || itemId >= META_ITEM_COUNT) return "Unknown";
-    return metaItems[itemId].name;
+RunCredits CalculateRunCredits(const Game& run, RunHistoryMode mode, int wave, bool victory) {
+    RunCredits credits;
+    if (run.time < 5.f) return credits;
+    credits.time = int(run.time / RunCredits::secondsPerCredit);
+    if (mode == RunHistoryMode::RIFT) {
+        credits.kills = run.kills * RunCredits::perKill;
+        credits.scrap = run.totalScrap / RunCredits::scrapPerCredit;
+        credits.score = run.score / RunCredits::pointsPerCredit;
+        credits.wave = wave * RunCredits::perWave;
+        if (victory) credits.bonus = 500 + wave * 25;
+    } else {
+        credits.scrap = run.totalScrap / RunCredits::asteroidScrapPerCredit;
+        if (victory) credits.bonus = 500;
+    }
+    if (credits.total() < RunCredits::minimum) credits.topUp = RunCredits::minimum - credits.total();
+    return credits;
 }
 
-const char* GetMetaItemDescription(int itemId) {
-    if (itemId < 0 || itemId >= META_ITEM_COUNT) return "";
-    return metaItems[itemId].description;
-}
-
-int GetMetaItemCost(int itemId) {
-    if (itemId < 0 || itemId >= META_ITEM_COUNT) return 0;
-    return metaItems[itemId].cost;
-}
-
-void AwardRunCredits(int kills, int scrap, float timeSeconds, int wave, bool victory) {
-    if (timeSeconds < 5.0f) {
-        lastRunCreditsEarned = 0;
-        return;
-    }
-
-    int earned = kills * 3 + scrap / 4 + (int)(timeSeconds / 2.0f) + wave * 8;
-    if (victory) {
-        earned += 500 + wave * 25;
-    }
-    if (IsMetaOwned(META_BOUNTY_SCANNER)) {
-        earned = (int)(earned * 1.15f + 0.5f);
-    }
-    if (earned < 5) earned = 5;
-
-    lastRunCreditsEarned = earned;
-    playerCredits += earned;
-    SaveGameData();
+static void AwardRunCredits(RunHistoryMode mode, int wave, bool victory) {
+    // Keep the exact breakdown paid at the flagship even as survival stats grow.
+    lastRunCredits = CalculateRunCredits(currentRun, mode, wave, victory);
+    playerCredits += lastRunCredits.total();
 }
 
 void FinalizeRunCredits() {
-    if (game.runCreditsFinalized) return;
+    if (game.runCreditsFinalized) {
+        // Survival continues after the flagship payout. Keep its single victory
+        // entry current on death and when leaving from the pause menu.
+        if (game.endlessMode && game.victory) {
+            UpdateLatestRiftRunHistory(GetEnemyWave(), currentRun.kills, currentRun.totalScrap, currentRun.time,
+                                       currentRun.score, currentRun.combat.peak);
+            SaveGameData();
+        }
+        return;
+    }
     game.runCreditsFinalized = true;
 
     if (enemiesOn && !asteroidsMode) {
-        AwardRunCredits(currentRun.score, currentRun.scrap, currentRun.time, GetEnemyWave(), game.victory);
-        if (game.victory) {
+        const int wave = wingLeaderChallenge ? (GetEnemyWave() == RIFT_WING_WAVE ? 2 : 1) : GetEnemyWave();
+        AwardRunCredits(RunHistoryMode::RIFT, wave, game.victory);
+        if (game.victory && !wingLeaderChallenge) {
             riftVictories++;
         }
         RecordRiftRunHistory(
             player.starshipType,
-            GetEnemyWave(),
-            currentRun.score,
-            currentRun.scrap,
+            wave,
+            currentRun.kills,
+            currentRun.totalScrap,
             currentRun.time,
-            lastRunCreditsEarned,
-            game.victory
+            lastRunCredits.total(),
+            game.victory,
+            wingLeaderChallenge,
+            currentRun.score,
+            currentRun.combat.peak,
+            classicRiftFight
         );
         SaveGameData();
     } else if (asteroidsMode) {
-        AwardRunCredits(0, currentRun.scrap, currentRun.time, 0, game.victory);
-        if (game.victory) {
+        const int sprintTimeMs = GetAsteroids100TimeMs();
+        const bool secured = sprintTimeMs > 0;
+        AwardRunCredits(RunHistoryMode::ASTEROIDS, 0, secured);
+        if (secured) {
             asteroidsVictories++;
         }
         RecordAsteroidsRunHistory(
             player.starshipType,
             currentRun.score,
-            currentRun.scrap,
+            currentRun.totalScrap,
             currentRun.time,
-            lastRunCreditsEarned,
-            game.victory
+            lastRunCredits.total(),
+            secured,
+            sprintTimeMs
         );
         SaveGameData();
     }
@@ -248,16 +177,26 @@ bool GetNextCreditGoal(CreditGoal& out) {
     CreditGoal best = {};
     bool found = false;
 
-    for (int i = 0; i < META_ITEM_COUNT; i++) {
-        if (IsMetaOwned(i)) continue;
-        ConsiderCreditGoal(best, found, GetMetaItemName(i), GetMetaItemCost(i), CreditGoalLocation::HANGAR);
+    const auto& inventory=arcadeCosmox::profile;
+    for (int i=1;i<cosmox::paletteCount;++i) {
+        if (inventory.owns(i) || (i==cosmox::precision && riftVictories>=10)) continue;
+        const auto& palette=cosmox::palettes[i];
+        ConsiderCreditGoal(best,found,palette.name,palette.price,CreditGoalLocation::COSMETICS);
+    }
+    using cosmox::EffectKind;
+    for (auto kind : {EffectKind::Exhaust,EffectKind::Trail,EffectKind::Victory}) {
+        for (int i=0;i<cosmox::effectCount(kind);++i) {
+            if (inventory.owns(kind,i)) continue;
+            const auto& item=cosmox::effectItem(kind,i);
+            ConsiderCreditGoal(best,found,item.name,item.price,CreditGoalLocation::COSMETICS);
+        }
     }
 
     for (int i = 0; i < MAX_SHIPS; i++) {
         if (IsShipUnlocked(i)) continue;
         const ShipStats* ship = shipSelection.GetShip(i);
         if (!ship) continue;
-        ConsiderCreditGoal(best, found, ship->name.c_str(), GetShipCreditCost(i), CreditGoalLocation::COLLECTIONS);
+        ConsiderCreditGoal(best, found, ship->name.c_str(), GetShipCreditCost(i), CreditGoalLocation::FLIGHT_DECK);
     }
 
     if (!found) return false;
@@ -268,7 +207,7 @@ bool GetNextCreditGoal(CreditGoal& out) {
 void DrawCreditGoalNudge(int centerX, int y, int fontSize) {
     CreditGoal goal;
     if (!GetNextCreditGoal(goal)) {
-        const char* done = "All upgrades unlocked!";
+        const char* done = "All ships and cosmetics unlocked!";
         DrawText(done, centerX - MeasureText(done, fontSize) / 2, y, fontSize, LIME);
         return;
     }
@@ -279,7 +218,7 @@ void DrawCreditGoalNudge(int centerX, int y, int fontSize) {
 
     Color textColor;
     if (goal.creditsNeeded == 0) {
-        const char* location = goal.location == CreditGoalLocation::HANGAR ? "Hangar" : "Collections";
+        const char* location = goal.location == CreditGoalLocation::COSMETICS ? "CosmoX" : "Shipyard";
         snprintf(line, sizeof(line), "Unlock %s now! (%s credits in %s)",
                  goal.name, costStr, location);
         textColor = (Color){ 120, 255, 180, 255 };

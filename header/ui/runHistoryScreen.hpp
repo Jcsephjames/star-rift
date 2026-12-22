@@ -12,16 +12,18 @@ public:
 
     void Update();
     void Draw() const;
+    bool BackClicked() const;
 
 private:
     RunHistoryMode activeTab;
     int selectedIndex;
+    bool showBosses = false;
 
     static void FormatPlayTime(float seconds, char* buffer, size_t bufferSize);
-    void DrawTabs(int panelX, int panelY, int panelWidth) const;
-    void DrawRunList(int panelX, int panelY, int panelWidth, int listHeight) const;
-    void DrawRiftDetails(int panelX, int panelY, int panelWidth, int panelHeight) const;
-    void DrawAsteroidsDetails(int panelX, int panelY, int panelWidth, int panelHeight) const;
+    void DrawTabs() const;
+    void DrawRunList() const;
+    void DrawRiftDetails() const;
+    void DrawAsteroidsDetails() const;
 };
 
 #endif
