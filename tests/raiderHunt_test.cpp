@@ -48,13 +48,14 @@
 // Exercise the live Game loop without opening a window or using wall time.
 static double now;
 static int key = KEY_NULL;
+static int heldKey = KEY_NULL;
 static int button = -1;
 static Vector2 rightStick{};
 static Vector2 mouse{-1,-1};
 float GetFrameTime() { return 1.f/60; }
 double GetTime() { return now; }
 bool IsKeyPressed(int code) { return code==key; }
-bool IsKeyDown(int) { return false; }
+bool IsKeyDown(int code) { return code == heldKey; }
 bool IsGamepadAvailable(int pad) { return pad==0 && button!=-1; }
 bool IsGamepadButtonPressed(int pad,int code) { return pad==0 && code==button; }
 bool IsGamepadButtonDown(int pad,int code) { return IsGamepadButtonPressed(pad,code); }
@@ -592,6 +593,7 @@ void checkArcadeDeathAnimations() {
 #include "capturedTech.inl"
 #include "fusionCombat.inl"
 #include "fusionChoice.inl"
+#include "academy.inl"
 
 void checkInterceptorDeployment() {
     using namespace riftGear;
@@ -1174,6 +1176,7 @@ int main() {
     assert(!RaiderCaptainDefeated() && GetEnemyWave()==1);
     assert(GetEffectiveMaxHealth()==100 && GetEffectiveDamage()==player.damage);
     std::puts("Raider Hunt, squadron, drafts, payouts and Arcade isolation passed");
+    checkAcademy();
     checkEquipmentSelection();
     checkArcadeEquipment();
     checkEquipmentInputs();
