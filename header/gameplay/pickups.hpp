@@ -4,7 +4,7 @@
 
 #include <raylib.h>
 
-#define MAX_PICKUPS 24
+#define MAX_PICKUPS 48
 #define SPARKS_PER_PICKUP 8
 
 struct PickupSpark {
@@ -26,8 +26,11 @@ struct HealthPickup {
 };
 
 void InitPickups();
+const HealthPickup* NearestRepairPickup(Vector2 position, float range);
+void CollectDroneRepair(const HealthPickup* pickup);
 void SpawnHealthPickup(Vector2 position, float healthValue, Vector2 driftVelocity);
 void UpdatePickups(float deltaTime);
+void DrawRepairPickup(Vector2 position, float healthValue, float lifetime);
 void DrawPickups();
 
 #endif

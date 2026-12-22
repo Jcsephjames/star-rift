@@ -3,20 +3,23 @@
 
 #include <raylib.h>
 #include <vector>
+#include "flightModel.hpp"
+#include "arcadeMotion.hpp"
+#include "equipment.hpp"
 #include "globals.hpp"
 #include "ship.hpp"
 
 class Player {
+    flight::Roll roll;
+    arcade3d::Attitude attitude;
+    campaign::ShipSystems arcadeSystems;
     public:
-        Vector2 position;
-        Vector2 velocity;
+        Vector2 position{};
+        Vector2 velocity{};
         Vector2 travelVelocity{}; // Actual propulsion, separate from collision impulses.
-        float direction; // in degrees or radians
-        int starshipType;
-        Texture2D texture;
-        float size;
-        float scale; // Texture scale factor
-        float radius = 20.0f;
+        float direction = 0; // Degrees clockwise from north
+        int starshipType = 0;
+        float radius = 0; // AI spacing and broad-phase rejection only.
         bool bellowY = false;
 
         Ship ship;
@@ -27,7 +30,7 @@ class Player {
         float life;
         float maxHealth = 100.0f;
         int damage;
-        float damageCooldown = 0.0f;
+        float damageCooldown = 0.0f; // Physical impact grace. Lasers and blasts ignore it.
         float shotSpeed; // Speed of the shot
         float shotCooldown; // Cooldown time for shooting
 
@@ -35,12 +38,15 @@ class Player {
         bool isBoosting = false;
         bool isBraking = false;
 
-        // std::vector<Vector2> lasers; // Store laser positions
+        flight::hull::Pose pose() const {
+            return {ship.type, position, flight::forward(direction), roll, shipStyle};
+        }
         
         Player();
 
         void InitPlayer();
-        void playerRotation(float deltaTime);
+        void RecoverForSurvival();
+        campaign::ShipSystems& systems();
         void Update(float deltaTime);
         void Draw(float gameWidth, float gameHeight);
 

@@ -1,23 +1,29 @@
-#include <raylib.h>
-#include <vector>
-#include "player.hpp"
 #include "laser.hpp"
-#include "globals.hpp"
-
-bool Laser::IsOffScreen() const {
-    return position.x < 0 || position.x > screenWidth ||
-           position.y < 0 || position.y > screenHeight;
-}
-
+#include "flightQuad.hpp"
+#include "playfield.hpp"
 #include "textures.hpp"
 
-void Laser::Draw() const {
+bool Laser::IsOffScreen() const {
+    return !flight::arena.visible(position,size.x+size.y*.5f);
+}
+
+void Laser::Draw(flight::View view,Color weapon) const {
+    if (!view.visible(position,size.x+size.y*.5f+flight::maxHitShake)) return;
     const Texture2D bolt = fromEnemy ? enemyBoltTexture : playerBoltTexture;
-    const float drawnWidth = size.x * 2.0f;
-    const Rectangle dest = {position.x, position.y, drawnWidth, size.y};
-    const Vector2 origin = {drawnWidth / 2, size.y / 2};
-    const float angle = atan2f(direction.y, direction.x) * RAD2DEG - 90.0f;
-    const float opacity = FadeOpacity();
-    if (bolt.id) DrawTexturePro(bolt, {0, 0, float(bolt.width), float(bolt.height)}, dest, origin, angle, Fade(WHITE, opacity));
-    else DrawRectanglePro(dest, origin, angle, Fade(color, opacity));
+    const Vector2 right = {direction.y*size.x,-direction.x*size.x};
+    const Vector2 down = Vector2Scale(direction,size.y*.5f);
+    // The stock sprite already contains coloured pixels. A neutral emissive
+    // strip keeps the actual chosen hue, with a light core for dark paints.
+    const bool custom=weapon.a && !fromEnemy && !fromInterceptor;
+    rlSetTexture(!custom && bolt.id ? bolt.id : rlGetTextureIdDefault());
+    rlBegin(RL_QUADS);
+    rlNormal3f(0,0,1);
+    const float alpha=FadeOpacity();
+    if (custom) {
+        flight::quad(position,right,down,Fade(weapon,.4f*alpha));
+        flight::quad(position,right*.75f,down*.93f,Fade(weapon,alpha));
+        flight::quad(position,right*.32f,down*.81f,Fade(ColorLerp(weapon,WHITE,.8f),alpha));
+    } else flight::quad(position,right,down,Fade(bolt.id ? WHITE : color,alpha));
+    rlEnd();
+    rlSetTexture(0);
 }

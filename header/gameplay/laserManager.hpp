@@ -1,20 +1,18 @@
-#ifndef LASER_MANAGER_HPP
-#define LASER_MANAGER_HPP
-
-#include <vector>
-#include "laser.hpp"
-#include "ship.hpp"
-
 #pragma once
-#include "raylib.h"
 #include "laser.hpp"
-extern std::vector<Laser*> activeLasers;
+
+extern std::vector<Laser> activeLasers;
 
 void InitLasers();
-
-void FireSingleLaser(Vector2 shipCenter, float directionDegrees, float shotSpeed, Vector2 laserSize, const std::vector<Vector2>& laserOffsets, int damage, float range, bool fromEnemy = false, const char* sourceName = "");
+void FireVolley(const flight::hull::Pose& ship, Vector2 aim, float speed, Vector2 size,
+                int damage, float range, bool enemy = false, const char* source = "", int extraDamage = 0,
+                unsigned sourceSpawnId = 0);
+void RemoveLaser(std::size_t i);
 void UpdateLasers(float deltaTime);
-void DrawLasers();
+void CheckLaserCollisions();
+void UpdatePlasmaLaser(const flight::hull::Pose& body, float fireTime, int volleyDamage);
+void FireSniperLaser(const flight::hull::Pose& body);
+void FireRailCannon(const flight::hull::Pose& body);
+void FireReflections(const flight::hull::Pose& body);
+void DrawLasers(flight::View view);
 void DestroyEnemyLasers();
-
-#endif

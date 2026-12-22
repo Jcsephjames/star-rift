@@ -7,186 +7,197 @@
 #include <stdio.h>
 
 #include "player.hpp"
+#include "riftEquipment.hpp"
+#include "riftMelee.hpp"
+#include "raiderHunt.hpp"
+#include "arenaHull.hpp"
 #include "laser.hpp"
 #include "textures.hpp"
 #include "globals.hpp"
 #include "ship.hpp"
 #include "laserManager.hpp"
 #include "runModifiers.hpp"
-#include "metaProgression.hpp"
+#include "factionPassives.hpp"
+#include "arcadeLivery.hpp"
+#include "arcadeModels.hpp"
+#include "arcadeCosmox.hpp"
+#include "arcadeWake.hpp"
 #include "engineExhaust.hpp"
 
 Player::Player() {
 
 }
+campaign::ShipSystems& Player::systems() {
+    // Raider Hunt already launched the campaign lead with its own fitted equipment.
+    return campaign::raiderHuntActive() ? campaign::raiderFlight().player.systems : arcadeSystems;
+}
+
 void Player::InitPlayer()
 {
     position = {gameWidth / 2.0f, gameHeight / 2.0f};
-    direction = 0.0f;
+    direction = rotationRate = 0.0f;
+    isBoosting = isBraking = false;
     travelVelocity = {};
+    roll = {};
+    attitude = {};
     velocity = {};
     damageCooldown = 0;
     player.maxHealth = GetEffectiveMaxHealth();
     life = player.maxHealth;
 
-    if (starshipType < 0 || starshipType >= MAX_SHIPS) {
-        starshipType = 0;
-    }
-
-
-    ship.boostTimer = ship.maxBoost;
-    ship.boostStaller = false;
-    ship.boostResetTimer = 0.0f;
+    SetStarshipType(starshipType);
+    arcadeSystems = {};
     timeSinceLastShot = 0.0f;
 
     // Init Lasers
     InitLasers();
 }
-void Player::playerRotation(float deltaTime)
-{
-    const float rotationSpeed = 400.0f; // degrees per second
-    const float lightrotation = 175.0f; // degrees per second for light rotation
-    float prevDirection = direction;
-
-        // Heavy Rotate
-        if (IsKeyDown(KEY_Q)) {
-            direction -= rotationSpeed * deltaTime; // Rotate left
-        }
-        if (IsKeyDown(KEY_E)) {
-            direction += rotationSpeed * deltaTime; // Rotate right
-        }
-        // Light Rotate
-        if (IsKeyDown(KEY_A)){
-            direction -= lightrotation * deltaTime; // light Rotate left
-        }
-        if (IsKeyDown(KEY_D)){
-            direction += lightrotation * deltaTime; // light Rotate right
-        }
-    
-        constexpr float standardStickTurnRate = 120.0f; // degrees per second
-        direction += PadTurnRate(standardStickTurnRate, lightrotation, lightrotation) * deltaTime;
-
-        // Keep direction in [0, 360)
-        if (direction >= 360.0f) direction -= 360.0f;
-        else if (direction < 0.0f) direction += 360.0f;
-
-        float delta = direction - prevDirection;
-        if (delta > 180.0f) delta -= 360.0f;
-        if (delta < -180.0f) delta += 360.0f;
-        rotationRate = delta / deltaTime;
-    
+void Player::RecoverForSurvival() {
+    // Never hand control back in the middle of a roll or a collision impulse.
+    roll = {};
+    attitude = {};
+    rotationRate = 0;
+    velocity = travelVelocity = {};
+    isBoosting = isBraking = false;
+    ship.boostTimer = IsBoostDisabled() ? 0.f : GetEffectiveBoostCapacity();
+    ship.boostStaller = false;
+    ship.boostResetTimer = 0;
 }
+
 void Player::Update(float deltaTime)
 {
-    playerRotation(deltaTime);
-    ship.ApplyControlMechanics(direction);
-
-    isBraking = BrakeHeld();
-    ship.boostLogic(isBraking, deltaTime);
-    isBoosting = !IsBoostDisabled() && BoostHeld() && ship.boostTimer > 0.0f && !ship.boostStaller;
-    // Charge the same cooldown more slowly while braking, including when switching mid-shot.
-    timeSinceLastShot += deltaTime * GetPrimaryFireRateScale(isBraking);
-    const float moveSpeed = GetEffectiveSpeed() * WORLD_TRAVEL_SPEED_SCALE;
-    const float brakeFactor = 0.5f; // Hold S to move at 50% speed
-    float speedMultiplier = isBraking ? brakeFactor : 1.0f;
-    float effectiveCooldown = GetEffectiveShotCooldown();
-
-    float rad = (direction - 90.0f) * (PI / 180.0f);
-    if ((position.y < 0.0 + 30) && (!yWrapping)) {
-        position.y = 0.0 + 30;
-    }
-
-    if (isBraking && ship.boostTimer > 0.0f && !ship.boostStaller && !IsBoostDisabled()) {
-        ship.boostTimer -= 60.0f * deltaTime;
-    }
-
-    if (isBoosting) ship.boostTimer -= 120.0f * deltaTime;
-    const float travelSpeed = moveSpeed * speedMultiplier * (isBoosting ? boost : 1.0f);
-    travelVelocity = {cosf(rad) * travelSpeed, sinf(rad) * travelSpeed};
-    position = Vector2Add(position, Vector2Scale(Vector2Add(travelVelocity, velocity), deltaTime));
+    const auto layout = riftGear::rack.enabled ? FlightLayout::Equipment : FlightLayout::Arcade;
+    const auto controls = ReadFlightControls({}, false, layout);
+    if (position.y < 30 && !yWrapping) position.y = 30;
+    const bool wasStalled = ship.boostStaller;
+    const float previousHeading=direction;
+    const bool wasBoosting = isBoosting, wasBraking = isBraking, wasDodging = roll.dodging();
+    const int overdrive = riftGear::level(riftGear::Kind::Overdrive);
+    const float boostFactor = overdrive ? 1.f + (boost - 1.f) * riftGear::overdriveGain() * .01f : boost;
+    const float regen = runMods.boostRegenMult + (overdrive ? riftGear::overdriveRegen(overdrive) : 0.f);
+    // Only shorten recovery. The manoeuvre itself still lasts half a second.
+    roll.recoveryTime = flight::Roll::recovery * (factionPassives::active(ShipAllegiance::REBELLION) ? .75f : 1.f);
+    const auto motion = flight::fly(position,
+        {direction,roll,ship.boostTimer,ship.boostStaller,ship.boostResetTimer,travelVelocity},
+        {GetEffectiveSpeed(),boostFactor,GetEffectiveBoostCapacity(),regen,
+         GetEffectiveBoostStallDuration(),IsBoostDisabled(),ship.flipOnControl,
+         starshipType == campaign::lifelineId,
+         overdrive ? riftGear::overdriveDistance() : flight::Roll::distance},controls,deltaTime,velocity);
+    travelVelocity = motion.travel;
+    rotationRate = roll.reversing() ? 0.f : controls.turnRate;
+    isBraking = controls.brake && !roll.dodging();
+    isBoosting = motion.boosting;
+    if (!wasBoosting && isBoosting && overdrive)
+        ++riftGear::rack.stats[int(riftGear::Kind::Overdrive)].uses;
+    if (debugging && !wasStalled && ship.boostStaller)
+        printf("Boost staller active, waiting for boost to reset.\n");
     velocity = Vector2Scale(velocity, expf(-12.0f * deltaTime));
 
-    ship.TryAutoFire(timeSinceLastShot, effectiveCooldown, position, direction, shotSpeed, GetEffectiveDamage(), GetEffectiveLaserRange());
+    // Resolve the seam before placing this frame’s guns and engine trail.
+    const Vector2 beforeWrap = position;
+    position = WrapPosition(position, gameWidth, gameHeight);
+    if (beforeWrap.x != position.x || beforeWrap.y != position.y) {
+        const PlaytestContact origin{beforeWrap.x, beforeWrap.y, travelVelocity.x, travelVelocity.y, -1};
+        LogPlaytestEvent("player_wrap", beforeWrap.x != position.x
+            ? (beforeWrap.y != position.y ? "xy" : "x") : "y", "", 0, 0, 0, 0, &origin);
+    }
+    if (wasStalled != ship.boostStaller) LogPlaytestEvent("boost", ship.boostStaller ? "stall" : "ready");
+    if (wasBoosting != isBoosting) LogPlaytestEvent("boost", isBoosting ? "start" : "stop");
+    if (wasBraking != isBraking) LogPlaytestEvent("brake", isBraking ? "start" : "stop");
+    if (wasDodging != roll.dodging()) LogPlaytestEvent("dodge", roll.dodging() ? "start" : "stop");
+    bellowY = position.y > gameHeight + 50.0f;
+    if (bellowY) {
+        ApplyLoggedDamage("off_arena", "Rift boundary", 0.1f, GetEffectiveAllDamageTaken(0.1f));
+        if (life <= 0.0f) return;
+    }
 
-    UpdateLasers(deltaTime);
-    UpdatePassiveLaser(deltaTime);
+    const auto body = pose();
+    radius = body.radius();
+    const float fireScale = riftGear::phaseFireRateScale();
+    const float fireTime = deltaTime * GetPrimaryFireRateScale(isBraking) * fireScale;
+    const int extra = systems().extraDamage;
+    const int extraDamage = extra ? std::max(1,int(extra*GetEffectiveLaserDamageMult()+.5f)) : 0;
+    bool fired = false;
+    if (riftGear::level(riftGear::Kind::Plasma)) {
+        UpdatePlasmaLaser(body,fireTime,GetEffectiveDamage() * body.guns() + extraDamage);
+        timeSinceLastShot = 0.f;
+    } else if (fireScale > 0) {
+        timeSinceLastShot += fireTime;
+        ship.TryAutoFire(timeSinceLastShot, GetEffectiveShotCooldown(), body, shotSpeed,
+                         GetEffectiveDamage(), GetEffectiveLaserRange(), extraDamage);
+        fired = timeSinceLastShot == 0.f;
+    }
+    if (ArcadeModelsEnabled() && !runMods.campaignHull)
+        attitude.update(deltaTime,rotationRate,isBraking ? .15f : isBoosting ? 1.f : .55f,
+                        fired,roll,direction);
+    FireReflections(body);
+    if (fireScale > 0) UpdatePassiveLaser(deltaTime * fireScale);
 
-    float intensity = isBraking ? 0.35f : 0.85f;
-    float boostFactor = isBoosting ? 1.75f : 1.0f;
-    EngineExhaustParams exhaust = {
-        .position = position,
-        .direction = direction,
-        .scale = scale,
-        .intensity = intensity,
-        .boostFactor = boostFactor,
-        .turnRate = rotationRate,
-        .neonColors = IsMetaEnabled(META_NEON_TRAIL) && !IsMetaEnabled(META_ION_TRAIL),
-        .ionColors = IsMetaEnabled(META_ION_TRAIL),
-        .time = (float)GetTime(),
-        .particleMultiplier = isBoosting ? 3 : 1
-    };
+    const bool flipped=ship.flipOnControl && controls.flip &&
+        std::abs(std::remainder(direction-previousHeading,360.f))>120.f;
+    const bool modelTrail=!runMods.campaignHull &&
+        arcade3d::recordTrail(ship.type,body,attitude,deltaTime,true,roll,flipped);
+    // Custom wakes follow the rendered hull, including its seam copies.
+    if (!runMods.campaignHull && arcadeCosmox::equipped(starshipType)) return;
+    auto exhaust = PilotExhaust(position,body.forward,body.along,rotationRate,isBraking,isBoosting);
+    exhaust.modelTrail=modelTrail;
     EmitEngineExhaust(exhaust);
 
-    float halfWidth = (texture.width * scale) / 2.0f;
-    if (position.x < halfWidth) {
-        exhaust.position = { position.x + gameWidth, position.y };
+    arena::wrappedCopies(body,[&](const auto& copy) {
+        exhaust.position = copy.centre;
         EmitEngineExhaust(exhaust);
-    } else if (position.x > gameWidth - halfWidth) {
-        exhaust.position = { position.x - gameWidth, position.y };
-        EmitEngineExhaust(exhaust);
-    }
+    });
 }
 
 void Player::Draw(float gameWidth, float gameHeight) {
-    const Texture2D art = StyledShipTexture(texture);
-    Rectangle sourceRec = { 0.0f, 0.0f, (float)texture.width, (float)texture.height };
-    Rectangle destRec = {
-        position.x,
-        position.y,
-        texture.width * scale,
-        texture.height * scale
-    };
-    Vector2 origin = { (texture.width * scale) / 2.0f, (texture.height * scale) / 2.0f };
-
+    const Texture2D art = StyledShipTexture(ship.texture);
+    const auto* look=runMods.campaignHull ? nullptr : arcadeCosmox::equipped(starshipType);
     Color shipTint = WHITE;
-    if (IsMetaEnabled(META_GOLD_HULL)) {
-        shipTint = (Color){ 255, 215, 80, 255 };
-    } else if (IsMetaEnabled(META_CRIMSON_HULL)) {
-        shipTint = (Color){ 255, 90, 90, 255 };
-    }
-
-    DrawTexturePro(art, sourceRec, destRec, origin, direction, shipTint);
-    //debugging
+    if (riftGear::active(riftGear::Kind::Phase)) shipTint = {185,143,255,255};
+    else if (riftGear::active(riftGear::Kind::Cloak)) shipTint = {116,248,238,105};
+    const auto body = pose();
+    const auto& gear = systems();
+    const EquippedHull hull(body,gear,float(gear.droneTime));
+    const bool hazard = look && look->preset==3;
+    auto draw = [&](const flight::hull::Pose& copy) {
+        DrawCrossThrust(copy, roll);
+        if (!arcade3d::drawPlayer(copy,attitude,roll,shipTint,hazard)) {
+            if (look && life>0) {
+                // Sprite styles have no GLB sockets. Use a single centreline bell.
+                const auto rear=Vector2Negate(copy.forward);
+                const float length=flight::hull::reach(copy,rear);
+                const arcade3d::FlightWake wake{copy.centre+rear*(length*.86f),rear,copy.right,
+                    isBraking?.15f:isBoosting?1.f:.55f,length*.36f,currentRun.time,shipTint.a/255.f};
+                BeginBlendMode(BLEND_ADDITIVE);
+                wake.trail(*look);
+                wake.plume(*look);
+                EndBlendMode();
+            }
+            const auto tint=look?arcade3d::fallbackTint(starshipType,*look,shipTint):shipTint;
+            hull.draw(art,copy,direction,0,tint);
+            if (hazard) arcadeLivery::drawHazardPaint(art,copy,direction,float(shipTint.a) / 255);
+        }
+        if (life > 0.0f) riftGear::drawMelee(copy,look && look->reward==2);
+        if (!debugging) return;
+        const auto& mask = copy.model.sprite;
+        for (int i=0; i<mask.count; ++i) {
+            const auto b = flight::hull::patch(copy,mask.blocks[i]);
+            DrawRectanglePro({b.centre.x,b.centre.y,b.halfWidth*2,b.halfLength*2},
+                             {b.halfWidth,b.halfLength},direction,Fade(GREEN,.4f));
+        }
+        for (int i=0; i<copy.guns(); ++i) DrawCircleV(copy.muzzle(i),2,RED);
+    };
+    draw(body);
+    const float fittings=look ? flight::hull::caravanSize*2.f :
+        ArcadeModelsEnabled() && !runMods.campaignHull ? body.radius()*1.65f : 0.f;
+    arena::wrappedCopies(body,draw,std::max({hull.extent,riftGear::meleeExtent(body),fittings,
+                                             attitude.trail.extent()}));
     if (debugging) {
         DrawText(TextFormat("Position: (%.2f, %.2f)", position.x, position.y), 10, 20, 20, WHITE);
         DrawText(TextFormat("Direction: %.2f", direction), 10, 40, 20, WHITE);
         DrawText(TextFormat("Speed: %.2f", speed), 10, 60, 20, WHITE);
-        DrawCircle((int)position.x, (int)position.y, 4, RED);
-        DrawRectangleLines(
-            position.x - origin.x,
-            position.y - origin.y,
-            destRec.width,
-            destRec.height,
-            GREEN
-        );
     }
-    //               WRAPPING DRAW LOGIC
-    float halfWidth = (texture.width * scale) / 2.0f;
-    // If close to left edge, draw ghost on right side
-    if (position.x < halfWidth) {
-        Rectangle ghostDestRec = destRec;
-        ghostDestRec.x += gameWidth;
-        DrawTexturePro(art, sourceRec, ghostDestRec, origin, direction, shipTint);
-    }
-    // If close to right edge, draw ghost on left side
-    else if (position.x > gameWidth - halfWidth) {
-        Rectangle ghostDestRec = destRec;
-        ghostDestRec.x -= gameWidth;
-        DrawTexturePro(art, sourceRec, ghostDestRec, origin, direction, shipTint);
-    }
-    if (bellowY) {
-        ApplyLoggedDamage("off_arena", "Rift boundary", 0.1f, GetEffectiveAllDamageTaken(0.1f)); // Damage below the Y threshold
-
+    if (bellowY && life > 0.0f) {
         // Clamp arrow X so it stays inside screen bounds
         float arrowX = position.x;
         if (arrowX < 20) arrowX = 20;
@@ -234,11 +245,11 @@ void Player::SetStarshipType(int type)
     }
     starshipType = type;
     ::starshipType = type;
+    attitude.trail={};
 
     ship = *GetShipForType(type);
 
-    texture = ship.texture;
-    scale = ship.scale;
+    radius = pose().radius();
     speed = ship.speed;
     boost = ship.boost;
     damage = ship.damage;

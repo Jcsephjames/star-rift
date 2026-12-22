@@ -45,6 +45,6 @@ void ApplyDifficultySpawnSettings() {
         asteroidSpawnInterval = 3.0f / mult;
     } else {
         asteroidSpawnInterval = 7.0f / mult;
-        enemySpawnInterval = 7.0f / mult;
+        enemySpawnInterval = rift::baseSpawnInterval / mult;
     }
 }
