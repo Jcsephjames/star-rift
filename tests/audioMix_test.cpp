@@ -82,6 +82,9 @@ Music LoadMusicStream(const char* path) {
     return {stream, 44100 * 30, true, 0, stream.buffer};
 }
 bool IsMusicValid(Music m) { return m.ctxData; }
+bool IsMusicStreamPlaying(Music m) { return m.stream.buffer->playing; }
+float GetMusicTimePlayed(Music) { return 7.5f; }
+float GetMusicTimeLength(Music) { return 30; }
 void SetMusicVolume(Music m, float gain) { SetAudioStreamVolume(m.stream, gain); }
 void SeekMusicStream(Music m, float seconds) {
     assert(!m.stream.buffer->playing);
@@ -167,8 +170,15 @@ int main() {
     checkSustainedEffect(false);
     UpdateBoostAudio(false, false, false, 0);
 
+    assert(GetBackgroundMusic().state==MusicPlayback::Stopped);
     PlayMusic(MusicId::MENU);
     UpdateAudio();
+    const auto now=GetBackgroundMusic();
+    assert(now.state==MusicPlayback::Playing && std::string(now.title)=="Main Menu");
+    expect(now.progress(),.25f);
+    musicVolume=0;
+    assert(GetBackgroundMusic().state==MusicPlayback::Muted);
+    musicVolume=1;
     const float menu = level("menu_music");
     PlaySfx(SfxId::MENU_NAVIGATE);
     const float tick = lastClick;
@@ -183,6 +193,7 @@ int main() {
     advanceMusic(60);
     const float score = level("starfighter/");
     assert(score > 0);
+    assert(GetBackgroundMusic().state==MusicPlayback::Stopped);
     expect(level("menu_music"), 0);
     // Change Master while both sides of a crossfade are on hold.
     advanceMusic(2, false, score::Part::Pulse);
@@ -306,6 +317,7 @@ int main() {
 
     PlayMusic(MusicId::GAME);
     UpdateAudio();
+    assert(std::string(GetBackgroundMusic().title)=="In Flight");
     expect(level("starfighter/"), 0);
     const float game = level("game_music");
     assert(game > 0);
@@ -316,5 +328,6 @@ int main() {
     expect(level("game_music"), 0);
     expect(level("menu_music"), .5f * menu);
     CloseAudio();
+    assert(GetBackgroundMusic().state==MusicPlayback::Stopped);
     std::puts("Audio routing, live gain, boost, draft, radio ducking, mute and output peaks passed");
 }

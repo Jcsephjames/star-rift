@@ -53,6 +53,7 @@ struct Preview {
                ConfirmPressed()||IsKeyPressed(KEY_SPACE)||ui.hit(ui.fly))hall.enter();
             juke.update(dt);
         }
+        deck.docks.setMusic(juke.playback());
         return true;
     }
     void draw() const {

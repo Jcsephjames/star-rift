@@ -98,7 +98,10 @@ void CosmoXScreen::State::transfer(Vector2 extent,float dt) {
     camera.position.z+=z;
     camera.target=Vector3Lerp(camera.target,pose.centre,follow)+move;
 
-    if (p<.8f) hangarPreview::fleetBay::radar(scene.instruments.display,t,scene.flightMode,scene.signal);
+    if (p<.8f) {
+        scene.docks.setMusic(GetBackgroundMusic());
+        hangarPreview::fleetBay::radar(scene.instruments.display,t,scene.flightMode,scene.signal);
+    }
     ClearBackground(booth::ink);
     BeginMode3D(camera);
     booth::frame(dock,extent);

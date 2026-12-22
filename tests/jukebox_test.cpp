@@ -67,14 +67,17 @@ int main() {
             j.audio.unload();
         }
         assert(j.prepare() && !j.ownsMusic && j.audio.length()==80);
+        assert(j.playback().state==MusicPlayback::Stopped);
         frame();
 
         // A single click on a different song plays it without leaving the library.
         click(j.trackRow(1));
         assert(j.index==1 && j.row==1 && j.page==Jukebox::Crate && j.focus==Jukebox::Songs);
         assert(j.ownsMusic && j.audio.playing() && stopped==1);
+        assert(j.playback().state==MusicPlayback::Playing && std::string(j.playback().title)=="Slipstream");
         click(j.trackRow(1));
         assert(!j.audio.playing() && j.page==Jukebox::Crate);
+        assert(j.playback().state==MusicPlayback::Paused);
         frame(Right);
         assert(j.focus==Jukebox::Actions && j.option==Jukebox::Favourite);
         frame(A);
@@ -107,6 +110,7 @@ int main() {
         j.seek(2);
         frame(-1,KEY_D);
         assert(!j.audio.playing() && std::abs(j.audio.elapsed()-7)<.01f);
+        assert(std::abs(j.playback().progress()-7/j.audio.length())<.001f);
         auto bar=j.timeline();
         pointer={bar.x+bar.width*.5f,bar.y+bar.height*.5f};
         frame(); frame(A);
@@ -239,6 +243,7 @@ int main() {
         j.play();
         j.seek(8);
         assert(j.audio.playing() && j.audio.length()==32);
+        assert(std::string(j.playback().title)=="My mix");
 
         click(j.saveButton());
         assert(j.page==Jukebox::Naming && j.mixName.empty());
@@ -276,6 +281,7 @@ int main() {
         assert(j.audio.playing() && j.audio.elapsed()>=before && j.audio.elapsed()<before+1);
         assert(j.library.saved.size()==1 && j.library.song(first));
         assert(std::string(j.library.title(first))=="Night Drive");
+        assert(std::string(j.playback().title)=="Night Drive");
         j.chooseOption(Jukebox::Favourite);
         j.chooseOption(Jukebox::AddB);
         j.chooseOption(Jukebox::Pin);
@@ -316,6 +322,7 @@ int main() {
         assert(std::string(j.library.title(second))=="Side Street");
         j.returnToDeck();
         assert(j.index==first && j.audio.playing() && j.audio.length()==32);
+        assert(std::string(j.playback().title)=="Night Drive");
         assert(j.current().variants==variants && j.channel(0).value[0]==55 && j.silent(2));
         j.shelf=SideB;
         j.row=0;
@@ -328,6 +335,7 @@ int main() {
                 j.update(.01f);
             }
             assert(j.index==expected && j.audio.playing());
+            assert(std::string(j.playback().title)==(expected==first ? "Night Drive" : "Side Street"));
             assert(j.channel(0).value[0]==(expected==first ? 55 : 80));
         }
         // Keep a built-in song's version picker on that song as a mix starts.

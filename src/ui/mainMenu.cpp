@@ -64,6 +64,36 @@ void fit(const std::string& value,int x,int y,int size,int width,Color color) {
     while (size>12 && ArcadeWidth(value.c_str(),size)>width) --size;
     DrawArcadeText(value.c_str(),x,y,size,color);
 }
+void musicDisplay(Rectangle art,Color accent,const MusicPlayback& music) {
+    if(music.state==MusicPlayback::Stopped)return;
+    const int x=int(art.x)+26,y=int(art.y+art.height)-106,w=294;
+    const Color tint=music.state==MusicPlayback::Playing ? accent : secondary;
+    DrawRectangle(x,y,w,80,{6,17,19,232});
+
+    // The two reels follow the playhead, including after a loop.
+    DrawRectangleRounded({float(x+15),float(y+17),63,43},.14f,4,tint);
+    DrawRectangle(x+20,y+21,53,26,sidebar);
+    DrawRectangle(x+35,y+31,23,6,secondary);
+    for (int offset:{32,61}) {
+        const Vector2 reel{float(x+offset),float(y+34)};
+        DrawCircleV(reel,9,tint);
+        DrawCircleV(reel,4,sidebar);
+        for(int i=0;i<3;++i) {
+            const float angle=music.elapsed*2.4f+i*2*PI/3;
+            DrawCircleV({reel.x+6*std::cos(angle),reel.y+6*std::sin(angle)},1.5f,sidebar);
+        }
+    }
+    DrawRectangle(x+31,y+53,31,7,sidebar);
+    DrawArcadeText(music.heading(),x+94,y+12,16,tint);
+    fit(music.title,x+94,y+34,26,w-105,text);
+    if(music.duration>0) {
+        const int sec=int(music.elapsed);
+        const char* clock=TextFormat("%d:%02d",sec/60,sec%60);
+        DrawArcadeText(clock,x+w-15-ArcadeWidth(clock,16),y+12,16,secondary);
+        DrawRectangle(x,y+76,w,4,{49,73,73,255});
+        DrawRectangle(x,y+76,std::max(2,int(w*music.progress())),4,tint);
+    }
+}
 void wrap(const std::string& value,int x,int y,int size,int width) {
     std::string line;
     for (size_t pos=0;pos<value.size();) {
@@ -481,6 +511,7 @@ void MainMenu::Draw(campaign::Command& command,FlightDeck& deck,RenderTexture2D 
     DrawTexturePro(canvas.texture,lastFrame,v.art,{},0,WHITE);
     if (ease<1 && previous.id)
         DrawTexturePro(previous.texture,{0,0,960,-540},v.art,{},0,Fade(WHITE,1-ease));
+    musicDisplay(v.art,v.accent,GetBackgroundMusic());
 
     DrawRectangleRec(v.caption,panel);
     const int cx=int(v.caption.x)+42,cy=int(v.caption.y)+(v.caption.height<200?24:39);

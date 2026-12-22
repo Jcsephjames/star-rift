@@ -77,7 +77,8 @@ inline void orbit(float time) {
     rlEnd();
 }
 
-inline void airlock(float time, Color accent, Texture2D wall, float light=0, Texture2D best={}) {
+inline void airlock(float time, Color accent, Texture2D wall, float light=0,
+                    Texture2D best={},Texture2D music={},float progress=-1) {
     // Recess the blast door frame behind the two taxiways. The inside of each
     // rib carries a light strip, with heavier service structures at the edges.
     const Color frame=ColorLerp(steel,accent,.32f*light);
@@ -93,11 +94,17 @@ inline void airlock(float time, Color accent, Texture2D wall, float light=0, Tex
         const float x=side*6.5f;
         DrawCube({side*11.5f,3,-7.8f},10,6,.5f,steel);
         const float cx=side*7.65f;
-        // The starboard wall inset shares the port panel's plane and steel
-        // rails. Its render texture has the opposite vertical UV convention.
-        const bool record=side>0 && best.id;
-        panel(record?best:wall,{cx-1.14f,2.65f,-7.53f},{cx-1.14f,1.31f,-7.53f},
-              {cx+1.14f,1.31f,-7.53f},{cx+1.14f,2.65f,-7.53f},WHITE,record);
+        // Both inset monitors use render textures with inverted vertical UVs.
+        const auto screen=side>0 ? best : music;
+        panel(screen.id?screen:wall,{cx-1.14f,2.65f,-7.53f},{cx-1.14f,1.31f,-7.53f},
+              {cx+1.14f,1.31f,-7.53f},{cx+1.14f,2.65f,-7.53f},WHITE,screen.id!=0);
+        if (side<0 && screen.id && progress>=0) {
+            // Move only the playhead and fill. The lettering stays cached.
+            const float start=cx-.94f,filled=1.35f*progress;
+            DrawCube({start+.675f,1.565f,-7.52f},1.35f,.036f,.003f,{49,100,107,255});
+            if(filled>0) DrawCube({start+filled*.5f,1.565f,-7.51f},filled,.036f,.003f,accent);
+            DrawCube({start+filled,1.565f,-7.50f},.060f,.082f,.003f,amber);
+        }
         for (float y : {.33f,.55f,1.27f,2.69f})
             DrawCube({cx,y,-7.46f},2.18f,.08f,.13f,edge);
         for (float y : {3.12f,3.53f,3.94f}) {

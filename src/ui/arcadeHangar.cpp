@@ -769,6 +769,7 @@ ArcadeHangar::Action ArcadeHangar::Frame(FlightDeck& deck,CosmoXScreen& workshop
     Action action=Action::None;
     if(launchPending) {s.depart();launchPending=false;}
     else action=s.update(ui,workshop,dt);
+    s.scene.docks.setMusic(s.juke.ownsMusic ? s.juke.playback() : GetBackgroundMusic());
     if(action!=Action::None)s.juke.deactivate();
     s.scene.terminal=Lerp(s.scene.terminal,s.terminalOpen?1.f:0.f,1-expf(-14*dt));
     if(action==Action::Workshop)workshop.SetDeck(s.scene,s.won);

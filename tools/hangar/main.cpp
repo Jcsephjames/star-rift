@@ -430,6 +430,11 @@ int main(int argc,char** argv) {
             Controls controls;
             if (!(fleetMode?fleetControls.update(scene):controls.update(scene))) break;
             sound.update(scene.time==0);
+            if(fleetMode && IsMusicValid(sound.music)) {
+                scene.docks.setMusic({MusicTitle(MusicId::MENU),
+                    musicVolume>0 ? MusicPlayback::Playing : MusicPlayback::Muted,
+                    GetMusicTimePlayed(sound.music),GetMusicTimeLength(sound.music)});
+            }
             scene.time+=std::min(.1f,GetFrameTime());
             BeginDrawing();
             if(fleetMode)fleetControls.draw(scene);
