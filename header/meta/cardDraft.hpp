@@ -37,17 +37,30 @@ inline constexpr int UPGRADE_BLAST_SHIELDING = 40;
 inline constexpr int UPGRADE_COMPOSITE_PLATING = 41;
 inline constexpr int UPGRADE_ADAPTIVE_ARMOUR = 42;
 inline constexpr int UPGRADE_SIEGE_PAYLOAD = 43;
+// 44–69 are saved equipment and equipment-upgrade IDs.
+inline constexpr int UPGRADE_MOMENTUM = 70;
+inline constexpr int UPGRADE_VAMPIRIC_BLADES = 71;
+inline constexpr int UPGRADE_CHAIN_REACTION = 72;
+inline constexpr int UPGRADE_SALVAGED_PAYLOAD = 73;
+inline constexpr int UPGRADE_REDLINE = 74;
+inline constexpr int UPGRADE_ADRENALINE = 75;
+inline constexpr int UPGRADE_RELENTLESS = 76;
 
 void DrawUpgradeIcon(int upgradeId, Vector2 center, float size, Color color);
+namespace riftGear { struct Slot; }
+void DrawEquipmentSlotIcon(const riftGear::Slot& slot, Vector2 center, float size, Color color);
 
+int DealEquipmentUpgrades(DraftCard* cards);
+void DrawDraftCard(const DraftCard& card, Rectangle r, bool selected);
 void InitCardDraft();
 void ResetCardDraftMilestone();
 bool IsCardDraftOpen();
 bool IsLegendaryDraftOpen();
 int GetNextDraftScrapTarget();
+// Cumulative Arcade target, looking past the card currently being chosen.
+int GetNextUpgradeTotal();
 void CheckCardDraftTrigger();
 void UpdateCardDraft();
 void DrawCardDraft();
-void DrawActiveBuildSummary(int x, int y);
 
 #endif
